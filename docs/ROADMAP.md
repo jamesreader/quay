@@ -60,6 +60,7 @@ Principles the user has set:
   + `org.kde.pipewire` PipeWireSourceItem; the grant is already in quay-dev.desktop). MDF
   used 416 px with title, close button and Aero Peek.
 - Launchpad: DONE (`Launchpad.qml`; `system:launchpad` item, Meta key, `ToggleLaunchpad` on D-Bus).
+- Drawers: DONE (drawer:Name items, DrawerTile/DrawerView, editor on the On the Dock page).
 - Folder stacks: a fan or grid of a folder's newest files on hover.
 - System Settings page (KCM) wrapping the same QML pages.
 - Multiple screens: DONE for choosing a screen (dock and bar each: main screen or a named one,

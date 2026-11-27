@@ -70,6 +70,11 @@
         system:… actions), "folder:/some/path".</label>
       <default>org.kde.dolphin,systemsettings,|,org.kde.konsole,|,firefox_firefox,google-chrome,|,com.anthropic.claude,steam,@running,|,quay:calendar,quay:weather,quay:trash</default>
     </entry>
+    <entry name="Drawers" type="StringList">
+      <label>What's in each drawer, as "Name|app.id one;app.id two;…". A drawer shows on the dock
+        as a "drawer:Name" entry in Launchers.</label>
+      <default></default>
+    </entry>
     <entry name="CustomIcons" type="StringList">
       <label>Your own icons, as "key|icon": key is an app's .desktop file name (lower case) or
         another item's entry (system:lock, folder:/path, quay:trash); icon is a theme icon name

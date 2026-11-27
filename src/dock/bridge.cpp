@@ -139,6 +139,10 @@ Bridge::Bridge(QQuickView* view, IconStore* icons, KWinEffects* kwin, Presets* p
   rebuildItems();
   connect(QuaySettings::self(), &QuaySettings::LaunchersChanged, this, &Bridge::rebuildItems);
   connect(trash_, &Trash::changed, this, &Bridge::trashChanged);
+  connect(QuaySettings::self(), &QuaySettings::DrawersChanged, this, [this] {
+    ++drawerRevision_;
+    emit drawersChanged();
+  });
   connect(QuaySettings::self(), &QuaySettings::CustomIconsChanged, this, [this] {
     ++iconRevision_;
     emit customIconsChanged();
@@ -234,6 +238,103 @@ void Bridge::setCustomIcon(const QString& key, const QString& icon) {
              list.end());
   if (!value.isEmpty()) list << prefix + value;
   QuaySettings::setCustomIcons(list);
+}
+
+// ---- Drawers --------------------------------------------------------------------------
+
+QHash<QString, QStringList> Bridge::drawers() const {
+  QHash<QString, QStringList> out;
+  for (const auto& entry : QuaySettings::drawers()) {
+    const int bar = entry.indexOf('|');
+    if (bar <= 0) continue;
+    out.insert(entry.left(bar), entry.mid(bar + 1).split(';', Qt::SkipEmptyParts));
+  }
+  return out;
+}
+
+QStringList Bridge::drawerNames() const {
+  QStringList names;
+  for (const auto& entry : QuaySettings::drawers()) {
+    const int bar = entry.indexOf('|');
+    if (bar > 0) names << entry.left(bar);
+  }
+  return names;
+}
+
+void Bridge::saveDrawers(const QHash<QString, QStringList>& drawers, const QStringList& order) {
+  QStringList out;
+  for (const auto& name : order) {
+    if (drawers.contains(name)) out << name + '|' + drawers[name].join(';');
+  }
+  QuaySettings::setDrawers(out);
+}
+
+QVariantList Bridge::drawerApps(const QString& name) const {
+  QVariantList out;
+  for (const auto& id : drawers().value(name)) {
+    const auto entry = findDesktopEntry(id);
+    out << QVariantMap{{"id", id},
+                       {"name", entry.isValid() ? entry.name : id},
+                       {"icon", entry.isValid() ? entry.icon : QString("dialog-question")},
+                       {"found", entry.isValid()}};
+  }
+  return out;
+}
+
+void Bridge::setDrawerApps(const QString& name, const QStringList& ids) {
+  auto all = drawers();
+  QStringList order = drawerNames();
+  if (!order.contains(name)) order << name;
+  all[name] = ids;
+  saveDrawers(all, order);
+}
+
+void Bridge::addToDrawer(const QString& name, const QString& id) {
+  QStringList ids = drawers().value(name);
+  if (!ids.contains(id)) ids << id;
+  setDrawerApps(name, ids);
+}
+
+void Bridge::removeFromDrawer(const QString& name, const QString& id) {
+  QStringList ids = drawers().value(name);
+  ids.removeAll(id);
+  setDrawerApps(name, ids);
+}
+
+void Bridge::createDrawer(const QString& name, int index) {
+  const QString n = name.trimmed();
+  if (n.isEmpty() || n.contains('|')) return;
+  if (!drawerNames().contains(n)) setDrawerApps(n, {});
+  if (indexOfRaw("drawer:" + n) < 0) insertItem(index, "drawer:" + n);
+}
+
+void Bridge::renameDrawer(const QString& from, const QString& to) {
+  const QString n = to.trimmed();
+  if (n.isEmpty() || n == from || n.contains('|') || drawerNames().contains(n)) return;
+  auto all = drawers();
+  QStringList order = drawerNames();
+  all.insert(n, all.take(from));
+  order.replace(order.indexOf(from), n);
+  saveDrawers(all, order);
+  QStringList list = QuaySettings::launchers();
+  for (auto& e : list) {
+    if (e.trimmed() == "drawer:" + from) e = "drawer:" + n;
+  }
+  QuaySettings::setLaunchers(list);
+}
+
+void Bridge::askDrawerName(const QString& from, int index) {
+  auto* dialog = new QInputDialog;
+  dialog->setWindowTitle(from.isEmpty() ? "New Drawer" : "Rename Drawer");
+  dialog->setWindowIcon(QIcon(":/quay/icons/quay.svg"));
+  dialog->setLabelText(from.isEmpty() ? "A drawer holds a group of apps. Name it:" : "New name:");
+  dialog->setTextValue(from.isEmpty() ? "Apps" : from);
+  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  connect(dialog, &QInputDialog::textValueSelected, this, [this, from, index](const QString& name) {
+    if (from.isEmpty()) createDrawer(name, index);
+    else renameDrawer(from, name);
+  });
+  dialog->open();
 }
 
 // ---- The item list --------------------------------------------------------------------
@@ -658,6 +759,26 @@ QMenu* Bridge::buildTaskMenu(const QVariantMap& info) {
   if (!id.isEmpty()) {
     addToggle(menu, "window-pin", "Keep in Dock", isPinned(id), [this, id](bool on) { setPinned(id, on); });
   }
+  if (!id.isEmpty()) {
+    QMenu* drawerMenu = menu->addMenu(QIcon::fromTheme("folder-open"), "Add to Drawer");
+    for (const auto& name : drawerNames()) {
+      auto* a = drawerMenu->addAction(name, this, [this, name, id] { addToDrawer(name, id); });
+      a->setEnabled(!drawers().value(name).contains(id));
+    }
+    if (!drawerNames().isEmpty()) drawerMenu->addSeparator();
+    drawerMenu->addAction(QIcon::fromTheme("list-add"), "New Drawer…", this, [this, id] {
+      auto* dialog = new QInputDialog;
+      dialog->setWindowTitle("New Drawer");
+      dialog->setLabelText("A drawer holds a group of apps. Name it:");
+      dialog->setTextValue("Apps");
+      dialog->setAttribute(Qt::WA_DeleteOnClose);
+      connect(dialog, &QInputDialog::textValueSelected, this, [this, id](const QString& name) {
+        createDrawer(name, -1);
+        addToDrawer(name.trimmed(), id);
+      });
+      dialog->open();
+    });
+  }
   const QString iconKey = info.value("key").toString().section('#', 0, 0);
   if (!iconKey.isEmpty() && !iconKey.startsWith("row")) {
     menu->addAction(QIcon::fromTheme("preferences-desktop-icons"), "Change Icon…", this,
@@ -737,6 +858,12 @@ QMenu* Bridge::buildItemMenu(const QVariantMap& info) {
     count->setEnabled(false);
   } else if (type == "system") {
     menu->addAction(icon, title.endsWith("…") ? title : title, this, [id] { runSystemAction(id); });
+  } else if (type == "drawer") {
+    menu->addAction(QIcon::fromTheme("document-open-folder"), "Open", this,
+                    [this, key = info["key"]] { command("show-popup", key); });
+    menu->addAction(QIcon::fromTheme("document-edit"), "Edit Drawer…", this,
+                    [this, id] { showSettings("Items:drawer:" + id); });
+    menu->addAction(QIcon::fromTheme("edit-rename"), "Rename…", this, [this, id] { askDrawerName(id, -1); });
   } else if (type == "folder") {
     const QString url = info["url"].toString();
     const QString path = id;
@@ -786,6 +913,8 @@ void Bridge::addToDockMenu(QMenu* add, int insertIndex) {
                  "Separator", this, [this, insertIndex] { insertItem(insertIndex, "|"); });
   add->addAction(QIcon::fromTheme("distribute-horizontal-equal", QIcon::fromTheme("list-add")),
                  "Blank Space", this, [this, insertIndex] { insertItem(insertIndex, "space"); });
+  add->addAction(QIcon::fromTheme("folder-open"), "New Drawer…", this,
+                 [this, insertIndex] { askDrawerName(QString(), insertIndex); });
   add->addSeparator();
 
   struct Widget { QString raw, name, icon; };

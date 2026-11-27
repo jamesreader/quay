@@ -38,7 +38,10 @@ FormCard.FormCardPage {
     }
     // From the dock's menus: "add" opens the app picker, "icon:<key>" the icon chooser.
     function runAction(action) {
-        if (action === "add")
+        if (action.startsWith("drawer:")) {
+            drawerEditor.name = action.substring(7);
+            drawerEditor.open();
+        } else if (action === "add")
             appPicker.open();
         else if (action.startsWith("icon:"))
             chooseIcon(action.substring(5));
@@ -66,11 +69,13 @@ FormCard.FormCardPage {
 
     Kirigami.Dialog {
         id: appPicker
-        title: "Add an App"
+        title: targetDrawer !== "" ? "Add an App to " + targetDrawer : "Add an App"
         preferredWidth: Kirigami.Units.gridUnit * 28
         preferredHeight: Kirigami.Units.gridUnit * 32
         standardButtons: Kirigami.Dialog.Close
         property var catalog: []
+        property string targetDrawer: ""   // add to this drawer instead of the dock
+        onClosed: targetDrawer = ""
         onOpened: {
             catalog = bridge.appCatalog();
             search.text = "";
@@ -100,7 +105,9 @@ FormCard.FormCardPage {
                         id: app
                         required property var modelData
                         width: ListView.view.width
-                        readonly property bool pinned: (settings.launchers, bridge.isPinned(modelData.id))
+                        readonly property bool pinned: appPicker.targetDrawer !== ""
+                            ? (bridge.drawerRevision, bridge.drawerApps(appPicker.targetDrawer).some(a => a.id === modelData.id))
+                            : (settings.launchers, bridge.isPinned(modelData.id))
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.largeSpacing
                             Kirigami.Icon {
@@ -125,13 +132,60 @@ FormCard.FormCardPage {
                                 }
                             }
                             Controls.Label {
-                                text: app.pinned ? "On the dock" : "Add"
+                                text: app.pinned ? (appPicker.targetDrawer !== "" ? "In the drawer" : "On the dock") : "Add"
                                 color: app.pinned ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.linkColor
                             }
                         }
-                        onClicked: if (!pinned) bridge.insertItem(-1, modelData.id)
+                        onClicked: {
+                            if (pinned)
+                                return;
+                            if (appPicker.targetDrawer !== "")
+                                bridge.addToDrawer(appPicker.targetDrawer, modelData.id);
+                            else
+                                bridge.insertItem(-1, modelData.id);
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    Kirigami.Dialog {
+        id: drawerEditor
+        property string name
+        readonly property var apps: (bridge.drawerRevision, bridge.drawerApps(name))
+        title: "Drawer: " + name
+        preferredWidth: Kirigami.Units.gridUnit * 24
+        standardButtons: Kirigami.Dialog.Close
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+            Repeater {
+                model: drawerEditor.apps
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Kirigami.Icon { source: modelData.icon; implicitWidth: Kirigami.Units.iconSizes.medium; implicitHeight: implicitWidth }
+                    Controls.Label { text: modelData.name; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Controls.ToolButton {
+                        icon.name: "go-up"; enabled: index > 0; display: Controls.AbstractButton.IconOnly; text: "Move up"
+                        onClicked: { let ids = drawerEditor.apps.map(a => a.id); ids.splice(index - 1, 0, ids.splice(index, 1)[0]); bridge.setDrawerApps(drawerEditor.name, ids); }
+                    }
+                    Controls.ToolButton {
+                        icon.name: "list-remove"; display: Controls.AbstractButton.IconOnly; text: "Take out of the drawer"
+                        onClicked: bridge.removeFromDrawer(drawerEditor.name, modelData.id)
+                    }
+                }
+            }
+            Controls.Label {
+                visible: drawerEditor.apps.length === 0
+                text: "Nothing in this drawer yet."
+                color: Kirigami.Theme.disabledTextColor
+            }
+            Controls.Button {
+                text: "Add Apps…"
+                icon.name: "list-add"
+                onClicked: { appPicker.targetDrawer = drawerEditor.name; appPicker.open(); }
             }
         }
     }
@@ -205,6 +259,7 @@ FormCard.FormCardPage {
                             text: row.type === "app" ? row.modelData + (row.custom !== "" ? "  ·  your own icon" : "")
                                 : row.type === "missing" ? row.modelData + " (nothing installed with this id)"
                                 : row.type === "running" ? "They appear here, after a separator"
+                                : row.type === "drawer" ? "Drawer · " + (bridge.drawerRevision, bridge.drawerApps(row.info.id).length) + " apps"
                                 : row.type === "folder" ? row.info.id
                                 : row.type === "system" ? "System action"
                                 : row.type === "widget" ? "Quay"
@@ -214,6 +269,15 @@ FormCard.FormCardPage {
                             font: Kirigami.Theme.smallFont
                             color: row.type === "missing" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
                         }
+                    }
+                    Controls.ToolButton {
+                        visible: row.type === "drawer"
+                        icon.name: "document-edit"
+                        display: Controls.AbstractButton.IconOnly
+                        text: "Edit what's in this drawer"
+                        Controls.ToolTip.text: text
+                        Controls.ToolTip.visible: hovered
+                        onClicked: { drawerEditor.name = row.info.id; drawerEditor.open(); }
                     }
                     Controls.ToolButton {
                         visible: row.canIcon
@@ -275,6 +339,20 @@ FormCard.FormCardPage {
             icon.name: "folder"
             text: "Add a Folder…"
             onClicked: folderDialog.open()
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormTextFieldDelegate {
+            id: newDrawer
+            label: "New drawer (a group of apps)"
+            placeholderText: "Name, e.g. Games"
+            onAccepted: {
+                if (text.trim() !== "") {
+                    bridge.createDrawer(text.trim(), -1);
+                    drawerEditor.name = text.trim();
+                    text = "";
+                    drawerEditor.open();
+                }
+            }
         }
         FormCard.FormDelegateSeparator {}
         FormCard.AbstractFormDelegate {

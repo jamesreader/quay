@@ -43,6 +43,8 @@ Item {
         }
         if (kind === "space" || kind === "separator")
             return "";
+        if (kind === "drawer")
+            return name + " · " + bridge.drawerApps(name).length + " apps";
         return name;
     }
 
@@ -90,6 +92,11 @@ Item {
 
         Loader {
             anchors.fill: parent
+            active: cell.kind === "drawer"
+            sourceComponent: DrawerTile { name: cell.itemId }
+        }
+        Loader {
+            anchors.fill: parent
             active: cell.isWidget && cell.itemId === "calendar"
             sourceComponent: CalendarTile {}
         }
@@ -115,7 +122,7 @@ Item {
         }
         Image {
             anchors.fill: parent
-            visible: !face.drawn && !(cell.isWidget && (cell.itemId === "calendar" || cell.itemId === "weather"))
+            visible: !face.drawn && cell.kind !== "drawer" && !(cell.isWidget && (cell.itemId === "calendar" || cell.itemId === "weather"))
             source: visible ? cell.iconSource : ""
             sourceSize: Qt.size(cell.dock.maxSize * cell.dock.dpr, cell.dock.maxSize * cell.dock.dpr)
             fillMode: Image.PreserveAspectFit

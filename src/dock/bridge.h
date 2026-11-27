@@ -71,6 +71,8 @@ class Bridge : public QObject, protected QDBusContext {
   Q_PROPERTY(QString currentPreset READ currentPreset NOTIFY presetsChanged)
   // Bumped whenever a custom icon changes, so QML re-reads customIcon(key).
   Q_PROPERTY(int iconRevision READ iconRevision NOTIFY customIconsChanged)
+  // Bumped whenever a drawer's contents change.
+  Q_PROPERTY(int drawerRevision READ drawerRevision NOTIFY drawersChanged)
   // KWin's Show Desktop is on (windows are tucked away).
   Q_PROPERTY(bool showingDesktop READ showingDesktop NOTIFY showingDesktopChanged)
 
@@ -87,6 +89,7 @@ class Bridge : public QObject, protected QDBusContext {
   QString currentPreset() const;
   Presets* presets() const { return presets_; }
   int iconRevision() const { return iconRevision_; }
+  int drawerRevision() const { return drawerRevision_; }
   bool showingDesktop() const { return showingDesktop_; }
 
   // ---- Icons and badges ----
@@ -100,6 +103,17 @@ class Bridge : public QObject, protected QDBusContext {
   Q_INVOKABLE QString customIcon(const QString& key) const;
   // icon: a theme icon name, an image path or a file:// URL; "" goes back to the app's own.
   Q_INVOKABLE void setCustomIcon(const QString& key, const QString& icon);
+
+  // ---- Drawers: a dock item holding a group of apps ----
+  Q_INVOKABLE QStringList drawerNames() const;
+  // [{id, name, icon}] for the apps in a drawer, in order.
+  Q_INVOKABLE QVariantList drawerApps(const QString& name) const;
+  Q_INVOKABLE void setDrawerApps(const QString& name, const QStringList& ids);
+  Q_INVOKABLE void addToDrawer(const QString& name, const QString& id);
+  Q_INVOKABLE void removeFromDrawer(const QString& name, const QString& id);
+  // Makes a drawer (if new) and puts it on the dock at `index` (-1: before the open apps).
+  Q_INVOKABLE void createDrawer(const QString& name, int index = -1);
+  Q_INVOKABLE void renameDrawer(const QString& from, const QString& to);
 
   // ---- The item list ----
   // Name and icon of a Launchers entry, for the settings window.
@@ -187,6 +201,7 @@ class Bridge : public QObject, protected QDBusContext {
   void menuOpenChanged();
   void presetsChanged();
   void customIconsChanged();
+  void drawersChanged();
   void showingDesktopChanged();
   void dockMetricsChanged();
   void taskMenuAction(const QString& action, int row, int child);
@@ -235,5 +250,9 @@ class Bridge : public QObject, protected QDBusContext {
   qreal thickness_ = 0;
   qreal restBand_ = 0;
   int iconRevision_ = 0;
+  int drawerRevision_ = 0;
+  QHash<QString, QStringList> drawers() const;
+  void saveDrawers(const QHash<QString, QStringList>& drawers, const QStringList& order);
+  void askDrawerName(const QString& from, int index);
   bool showingDesktop_ = false;
 };

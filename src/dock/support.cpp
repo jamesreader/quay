@@ -321,6 +321,12 @@ QVariantList resolveItems(const QStringList& raw) {
       item["key"] = unique(entry);
       item["name"] = action ? action->name : entry;
       item["icon"] = action ? action->icon : "dialog-question";
+    } else if (entry.startsWith("drawer:")) {
+      item["type"] = "drawer";
+      item["id"] = entry.mid(7);
+      item["key"] = unique(entry);
+      item["name"] = entry.mid(7);
+      item["icon"] = "folder-open";
     } else if (entry.startsWith("folder:")) {
       const QString path = QDir::cleanPath(expandPath(entry.mid(7)));
       item["type"] = "folder";

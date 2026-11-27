@@ -874,6 +874,13 @@ Item {
                 openPopup(key);
             return;
         }
+        if (s.kind === "drawer") {
+            if (popupKey === key)
+                closePopups();
+            else
+                openPopup(key);
+            return;
+        }
         if (s.kind === "widget" || s.kind === "system" || s.kind === "folder") {
             bridge.activateItem(it);
             hop(key);
@@ -958,14 +965,17 @@ Item {
     function updateDrag(mx, my) {
         const along = vertical ? my : mx;
         const fromEdge = edge === "right" ? width - mx : edge === "left" ? mx : height - my;
-        const p = toScreen(mx, my);
-        fx.ghostX = p.x;
-        fx.ghostY = p.y;
         const a = s0 + mapPos(0);
         const b = s0 + mapPos(restLength);
         const outside = fromEdge > zoomBand + 40 || fromEdge < -30 || along < a - 2 * baseSize || along > b + 2 * baseSize;
         const removable = dragSlot.kind !== "task" || dragSlot.pinned;
         fx.ghostRemove = outside && removable;
+        // On the dock, the icon slides along its row; pulled well away, it comes loose
+        // (to be dropped off the dock).
+        const row = crossPos(edgeGap + floor, maxSize) + maxSize / 2;
+        const p = outside ? toScreen(mx, my) : toScreen(vertical ? row : mx, vertical ? my : row);
+        fx.ghostX = p.x;
+        fx.ghostY = p.y;
         if (outside) {
             if (gapIndex >= 0) {
                 gapIndex = -1;
@@ -1252,7 +1262,7 @@ Item {
     // ---- Popups ---------------------------------------------------------------------
     property string popupKey: ""
     property string popupCandidate: ""
-    readonly property bool popupHovered: calendarPopup.hovered || weatherPopup.hovered || previewPopup.hovered
+    readonly property bool popupHovered: calendarPopup.hovered || weatherPopup.hovered || previewPopup.hovered || drawerPopup.hovered
     property var previewWindows: []
 
     function previewCapable(s) {
@@ -1322,6 +1332,16 @@ Item {
     function openPopup(key) {
         const s = slotByKey(key);
         const cell = cellForKey(key);
+        if (s && cell && s.kind === "drawer") {
+            previewPopup.dismiss();
+            calendarPopup.dismiss();
+            weatherPopup.dismiss();
+            drawerView.name = s.item.id;
+            drawerPopup.openFor(cell, root, key);
+            popupKey = key;
+            return;
+        }
+        drawerPopup.dismiss();
         if (s && cell && previewCapable(s)) {
             calendarPopup.dismiss();
             weatherPopup.dismiss();
@@ -1341,6 +1361,7 @@ Item {
         popupKey = key;
     }
     function closePopups() {
+        drawerPopup.dismiss();
         previewPopup.dismiss();
         calendarPopup.dismiss();
         weatherPopup.dismiss();
@@ -1371,6 +1392,18 @@ Item {
         }
     }
 
+    DockPopup {
+        id: drawerPopup
+        edge: root.edge
+        cardWidth: drawerView.implicitWidth + 28
+        cardHeight: drawerView.implicitHeight + 28
+        onHoverLeft: leaveGrace.restart()
+        DrawerView {
+            id: drawerView
+            anchors.fill: parent
+            onLaunched: root.closePopups()
+        }
+    }
     DockPopup {
         id: previewPopup
         edge: root.edge
@@ -1445,7 +1478,7 @@ Item {
             closePopups();
         } else if (cmd === "grab-popup") {
             const parts = arg.split(":");
-            bridge.grabWindow(parts[0] === "weather" ? weatherPopup : calendarPopup, parts.slice(1).join(":"));
+            bridge.grabWindow(parts[0] === "weather" ? weatherPopup : parts[0] === "drawer" ? drawerPopup : parts[0] === "preview" ? previewPopup : calendarPopup, parts.slice(1).join(":"));
         } else if (cmd === "poof") {
             const p = toScreen(s0 + restLength / 2, crossPos(edgeGap + floor, baseSize));
             fx.poofAt(p.x, p.y, 80);
