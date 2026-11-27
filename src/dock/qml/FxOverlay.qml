@@ -7,7 +7,8 @@ Window {
     id: fx
 
     property bool ghostShown: false
-    property string ghostKind: "image"   // image, calendar, weather or separator
+    property string ghostKind: "image"   // image, calendar, weather, system, trash or separator
+    property string ghostSystem: ""      // which system action, for kind "system"
     property var weather                 // WeatherData, for a dragged weather tile
     property url ghostSource
     property real ghostX: 0      // centre, screen coordinates
@@ -27,6 +28,17 @@ Window {
     Component.onCompleted: {
         bridge.setupLayerWindow(fx, "dock", "overlay", false);
         bridge.placeLayerWindow(fx, "top bottom left right", 0, 0, 0, 0, -1);
+        warmUp.start();
+    }
+    // Map the surface once at startup, so the first drag doesn't wait for it to appear.
+    Timer {
+        id: warmUp
+        interval: 1500
+        onTriggered: {
+            bridge.setLayerScreenLike(fx, fx.dockWindow);
+            fx.visible = true;
+            hideLater.restart();
+        }
     }
     onNeededChanged: {
         if (needed) {
@@ -97,6 +109,14 @@ Window {
                     sourceComponent: WeatherTile {
                         weather: fx.weather
                         active: true
+                    }
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: fx.ghostShown && (fx.ghostKind === "system" || fx.ghostKind === "trash")
+                    sourceComponent: SystemTile {
+                        kind: fx.ghostKind === "trash" ? "trash" : fx.ghostSystem
+                        full: bridge.trashCount > 0
                     }
                 }
                 Rectangle {

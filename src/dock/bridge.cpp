@@ -921,7 +921,7 @@ void Bridge::fillDockMenu(QMenu* menu, int insertIndex) {
   bool userHeader = false;
   for (const auto& v : presets_->list()) {
     const QVariantMap p = v.toMap();
-    if (p["domains"].toStringList() == QStringList{"Desktop"}) continue;  // desktop looks live in Settings
+    if (p["builtin"].toBool() && p["domains"].toStringList().contains("Desktop")) continue;  // looks live in Settings
     if (!p["builtin"].toBool() && !userHeader) {
       presets->addSection("Yours");
       userHeader = true;

@@ -1,0 +1,10 @@
+{ "id": "look-macos", "order": 150, "name": "macOS (WhiteSur Dark)",
+  "description": "The whole desktop as a dark Mac: WhiteSur colours, icons, cursors and Plasma style, traffic-light buttons on the left, and the macOS dock feel.",
+  "desktop": { "ColorScheme": "WhiteSurDark", "IconTheme": "WhiteSur-dark", "CursorTheme": "WhiteSur-cursors",
+               "PlasmaTheme": "WhiteSur-dark", "Decoration": "org.kde.kwin.aurorae/__aurorae__svg__WhiteSur-dark",
+               "ButtonsOnLeft": "XIA", "ButtonsOnRight": "" },
+  "quay": { "ZoomRatio": 1.75, "ZoomReach": 2.5, "RestOpacity": 1.0, "FadeInMs": 0, "LingerMs": 0, "FadeOutMs": 0,
+            "ZoomInMs": 120, "ZoomInCurve": "OutQuad", "ZoomOutMs": 220, "ZoomOutCurve": "OutQuad",
+            "BounceHeight": 0.55, "BounceUpMs": 280, "BounceDownMs": 260, "LaunchBounces": 1,
+            "Background": "frosted", "BackgroundRadius": 18, "IndicatorStyle": "dot", "DotSize": 4, "LabelStyle": "pill" },
+  "kwin": { "Effect-magiclamp": {"AnimationDuration": 450} } }

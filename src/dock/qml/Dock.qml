@@ -941,13 +941,16 @@ Item {
         dragActive = true;
         popupTimer.stop();
         closePopups();
+        const drawn = cell && cell.customIcon === "" && (s.kind === "system" || (s.kind === "widget" && s.item.id === "trash"));
         fx.ghostKind = s.kind === "widget" && (s.item.id === "calendar" || s.item.id === "weather") ? s.item.id
+                     : drawn ? (s.kind === "system" ? "system" : "trash")
                      : s.kind === "separator" ? "separator" : "image";
+        fx.ghostSystem = s.kind === "system" ? s.item.id : "";
         fx.ghostSource = s.kind === "task" ? (cell ? cell.iconSource : "") : (cell ? cell.iconSource : "");
         fx.ghostSize = cell ? Math.max(cell.width, cell.height) : baseSize;
         fx.ghostRemove = false;
         fx.ghostShown = true;
-        Qt.callLater(function () { fx.ghostSize = Math.round(baseSize * 1.25); });
+        Qt.callLater(function () { fx.ghostSize = Math.round(maxSize); });   // held at its magnified size
         rebuildSlots();
         return true;
     }

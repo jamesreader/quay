@@ -816,7 +816,7 @@ bool Presets::remove(const QString& id) {
 
 QString Presets::current() const {
   for (const auto& o : all()) {
-    if (o.keys().contains("desktop") && !o.contains("quay") && !o.contains("kwin")) continue;  // desktop looks
+    if (o.contains("desktop") && o["builtin"].toBool()) continue;  // desktop looks are tracked on their own
     bool all = true;
     bool any = false;
     for (const auto& d : domains_) {

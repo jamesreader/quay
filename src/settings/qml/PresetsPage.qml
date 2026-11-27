@@ -18,7 +18,7 @@ FormCard.FormCardPage {
         target: bridge
         function onPresetsChanged() { page.all = presets.list(); }
     }
-    function isDesktop(p) { return p.domains.length === 1 && p.domains[0] === "Desktop"; }
+    function isDesktop(p) { return p.domains.indexOf("Desktop") >= 0 && p.builtin; }
 
     function save() {
         const name = nameField.text.trim();

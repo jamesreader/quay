@@ -1,0 +1,9 @@
+{ "id": "look-windows", "order": 160, "name": "Windows 11 (Fluent Dark)",
+  "description": "The whole desktop as dark Windows 11: Fluent colours, icons, cursors and Plasma style, buttons on the right, and a flat, steady taskbar-style dock with line indicators.",
+  "desktop": { "ColorScheme": "FluentDark", "IconTheme": "Fluent-dark", "CursorTheme": "Fluent-dark-cursors",
+               "PlasmaTheme": "Fluent-dark", "Decoration": "org.kde.kwin.aurorae/__aurorae__svg__Fluent-dark",
+               "ButtonsOnLeft": "M", "ButtonsOnRight": "IAX" },
+  "quay": { "ZoomRatio": 1.0, "RestOpacity": 1.0, "FadeInMs": 0, "LingerMs": 0, "FadeOutMs": 0,
+            "BounceHeight": 0.25, "LaunchBounces": 1,
+            "Background": "frosted", "BackgroundRadius": 8, "IndicatorStyle": "line", "ActiveIndicator": true,
+            "LabelStyle": "plain" } }
