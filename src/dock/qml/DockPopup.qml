@@ -34,6 +34,7 @@ Window {
 
     // `cell` is the dock icon; `dock` is the dock's root item (its window is the dock).
     function openFor(cell, dock, key) {
+        bridge.setLayerScreenLike(popup, dock.Window.window);   // same screen as the dock or bar
         const screenW = dock.screenWidth;
         const screenH = dock.screenHeight;
         const p = cell.mapToItem(dock, 0, 0);

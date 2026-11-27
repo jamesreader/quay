@@ -293,8 +293,21 @@ int main(int argc, char** argv) {
   if (view.status() == QQuickView::Error) {
     return 1;
   }
+  // The dock's screen: KDE's main screen unless you pick another (Settings → Size & Position).
+  auto chooseDockScreen = [&] {
+    QScreen* target = screenFor(QuaySettings::dockScreen());
+    if (target == view.screen() && view.isVisible()) return;
+    const bool wasVisible = view.isVisible();
+    if (wasVisible) view.hide();  // a layer surface picks its screen when it's mapped
+    layer->setScreen(target);
+    view.setScreen(target);
+    place();
+    if (wasVisible) view.show();
+  };
+  chooseDockScreen();
   place();
   view.show();
+  QObject::connect(QuaySettings::self(), &QuaySettings::DockScreenChanged, &app, chooseDockScreen);
   if (view.screen()) {
     QObject::connect(view.screen(), &QScreen::geometryChanged, &app, place);
   }
@@ -325,6 +338,9 @@ int main(int argc, char** argv) {
       l->setLayer(LayerShellQt::Window::LayerTop);
       l->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
       l->setActivateOnShow(false);
+      QScreen* target = screenFor(QuaySettings::barScreen());
+      l->setScreen(target);
+      barView->setScreen(target);
       placeBar();
       barView->setSource(QUrl(QStringLiteral(QUAY_QML_URL "/Bar.qml")));
       barView->show();
@@ -334,6 +350,24 @@ int main(int argc, char** argv) {
     }
   };
   QObject::connect(QuaySettings::self(), &QuaySettings::BarEnabledChanged, &app, updateBar);
+  // Moving the bar: simplest is to make it again on the new screen.
+  auto rebuildBar = [&] {
+    if (!barView) return;
+    barView->deleteLater();
+    barView = nullptr;
+    QTimer::singleShot(100, &app, updateBar);
+  };
+  QObject::connect(QuaySettings::self(), &QuaySettings::BarScreenChanged, &app, rebuildBar);
+  // Screens plugged in or out, or a new main screen: put everything where it belongs.
+  auto screensChanged = [&, chooseDockScreen, rebuildBar] {
+    QTimer::singleShot(500, &app, [&, chooseDockScreen, rebuildBar] {
+      chooseDockScreen();
+      if (barView && barView->screen() != screenFor(QuaySettings::barScreen())) rebuildBar();
+    });
+  };
+  QObject::connect(qApp, &QGuiApplication::screenAdded, &app, screensChanged);
+  QObject::connect(qApp, &QGuiApplication::screenRemoved, &app, screensChanged);
+  QObject::connect(qApp, &QGuiApplication::primaryScreenChanged, &app, screensChanged);
   QObject::connect(QuaySettings::self(), &QuaySettings::BarHeightChanged, &app, placeBar);
   QObject::connect(QuaySettings::self(), &QuaySettings::BarAutoHideChanged, &app, placeBar);
   updateBar();

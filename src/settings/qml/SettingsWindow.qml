@@ -60,6 +60,8 @@ Kirigami.ApplicationWindow {
         ["Dock", "Space between the icons and the screen edge", "edge gap bottom margin close"],
         ["Dock", "Running dots: distance from the screen edge", "indicator dot edge position"],
         ["Dock", "Screen edge", "position left right bottom"],
+        ["Dock", "Screen", "monitor display multi-monitor main primary second"],
+        ["Bar", "Bar screen", "monitor display multi-monitor main primary top bar"],
         ["Dock", "Offset along the edge", "move shift position"],
         ["Dock", "Keep windows clear of the dock", "reserve space maximize"],
         ["Hiding", "Hide the dock", "auto-hide autohide hiding dodge overlap"],

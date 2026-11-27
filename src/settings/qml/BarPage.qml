@@ -13,6 +13,16 @@ FormCard.FormCardPage {
             onToggled: settings.barEnabled = checked
         }
         FormCard.FormDelegateSeparator {}
+        FormCard.FormComboBoxDelegate {
+            readonly property var choices: [{ label: "Main screen (follows KDE's main display)", name: "primary" }].concat(bridge.screenList())
+            text: "Screen"
+            model: choices
+            textRole: "label"
+            valueRole: "name"
+            currentIndex: Math.max(0, choices.findIndex(c => c.name === settings.barScreen))
+            onActivated: settings.barScreen = currentValue
+        }
+        FormCard.FormDelegateSeparator {}
         SliderRow {
             text: "Height"
             from: 18; to: 72

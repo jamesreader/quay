@@ -49,6 +49,10 @@
       <default>10</default>
       <min>2</min><max>48</max>
     </entry>
+    <entry name="DockScreen" type="String">
+      <label>Which screen the dock is on: primary (KDE's main screen) or a connector name like HDMI-A-1</label>
+      <default>primary</default>
+    </entry>
     <entry name="EdgeGap" type="Int">
       <label>Space between the icons and the screen edge; -1 uses Padding</label>
       <default>-1</default>
@@ -338,6 +342,10 @@
     <entry name="BarEnabled" type="Bool">
       <label>Show Quay's top bar</label>
       <default>false</default>
+    </entry>
+    <entry name="BarScreen" type="String">
+      <label>Which screen the bar is on: primary or a connector name</label>
+      <default>primary</default>
     </entry>
     <entry name="BarHeight" type="Int">
       <default>30</default>

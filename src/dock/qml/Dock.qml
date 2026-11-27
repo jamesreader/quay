@@ -1396,10 +1396,10 @@ Item {
     }
 
     // Hot corners (rest the pointer in a corner; no KWin edge, so no glow).
-    HotCorner { where: "top left"; action: bridge.devBuild ? "none" : settings.cornerTopLeft }
-    HotCorner { where: "top right"; action: bridge.devBuild ? "none" : settings.cornerTopRight }
-    HotCorner { where: "bottom left"; action: bridge.devBuild ? "none" : settings.cornerBottomLeft }
-    HotCorner { where: "bottom right"; action: bridge.devBuild ? "none" : settings.cornerBottomRight }
+    HotCorner { where: "top left"; action: bridge.devBuild ? "none" : settings.cornerTopLeft; dockWindow: root.Window.window }
+    HotCorner { where: "top right"; action: bridge.devBuild ? "none" : settings.cornerTopRight; dockWindow: root.Window.window }
+    HotCorner { where: "bottom left"; action: bridge.devBuild ? "none" : settings.cornerBottomLeft; dockWindow: root.Window.window }
+    HotCorner { where: "bottom right"; action: bridge.devBuild ? "none" : settings.cornerBottomRight; dockWindow: root.Window.window }
 
     Launchpad {
         id: launchpad
@@ -1407,6 +1407,7 @@ Item {
 
     FxOverlay {
         id: fx
+        dockWindow: root.Window.window
         weather: weatherData
     }
 

@@ -7,6 +7,7 @@ Window {
 
     property string where: "bottom left"   // "top left", "bottom right", …
     property string action: "none"         // a system action id, or "none"
+    property var dockWindow                // corners live on the dock's screen
 
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     color: "transparent"
@@ -17,7 +18,13 @@ Window {
     Component.onCompleted: {
         bridge.setupLayerWindow(corner, "dock", "top", false);
         bridge.placeLayerWindow(corner, where, 0, 0, 0, 0, -1);
+        bridge.setLayerScreenLike(corner, dockWindow);
         visible = Qt.binding(() => corner.action !== "none" && corner.action !== "");
+    }
+
+    Connections {
+        target: corner.dockWindow
+        function onScreenChanged() { bridge.setLayerScreenLike(corner, corner.dockWindow); }
     }
 
     property bool fired: false

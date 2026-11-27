@@ -142,6 +142,10 @@ class Bridge : public QObject, protected QDBusContext {
                                     bool keyboard);
   // "none", "ondemand" or "exclusive" (takes the keyboard while shown, like Launchpad).
   Q_INVOKABLE void setLayerKeyboard(QObject* window, const QString& mode);
+  // Puts a layer window on the same screen as another (popups follow the dock).
+  Q_INVOKABLE void setLayerScreenLike(QObject* window, QObject* other);
+  // [{name, label}] for the Screen settings.
+  Q_INVOKABLE QVariantList screenList() const;
   // Starts an app from its desktop id.
   Q_INVOKABLE void launchApp(const QString& desktopId);
   // anchors: any of "top bottom left right"; margins in px; exclusive zone (-1 = ignore panels).

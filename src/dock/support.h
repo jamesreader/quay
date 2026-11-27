@@ -73,6 +73,16 @@ void runSystemAction(const QString& id);
 QVariantList resolveItems(const QStringList& raw);
 QStringList widgetIds();  // calendar, weather, trash
 
+// ---- Screens ------------------------------------------------------------------------
+
+class QScreen;
+// KDE's main screen (priority 1 in Display Configuration), as a connector name like
+// "HDMI-A-1". Read from kscreen-doctor; empty if that fails.
+QString mainScreenName();
+// The screen a setting means: "primary" (or "") follows KDE's main screen; otherwise a
+// connector name. Falls back to Qt's primary screen.
+QScreen* screenFor(const QString& setting);
+
 // ---- Trash ----------------------------------------------------------------------------
 
 // Watches ~/.local/share/Trash and counts what's in it.

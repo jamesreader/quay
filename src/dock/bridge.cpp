@@ -16,6 +16,7 @@
 #include <QLocale>
 #include <QMenu>
 #include <QPolygon>
+#include <QScreen>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -491,6 +492,30 @@ void Bridge::setLayerKeyboard(QObject* window, const QString& mode) {
   l->setActivateOnShow(mode != "none");
   // Keyboard-taking overlays (Launchpad) open on the screen you're working on.
   if (mode != "none") l->setWantsToBeOnActiveScreen(true);
+}
+
+void Bridge::setLayerScreenLike(QObject* window, QObject* other) {
+  auto* win = qobject_cast<QWindow*>(window);
+  auto* ref = qobject_cast<QWindow*>(other);
+  if (!win || !ref || !ref->screen() || win->screen() == ref->screen()) return;
+  const bool wasVisible = win->isVisible();
+  if (wasVisible) win->hide();  // a layer surface picks its screen when it's mapped
+  LayerShellQt::Window::get(win)->setScreen(ref->screen());
+  win->setScreen(ref->screen());
+  if (wasVisible) win->show();
+}
+
+QVariantList Bridge::screenList() const {
+  QVariantList out;
+  const QString main = mainScreenName();
+  for (QScreen* s : QGuiApplication::screens()) {
+    const QRect g = s->geometry();
+    QString label = QString("%1 (%2×%3%4)").arg(s->name()).arg(g.width()).arg(g.height())
+                        .arg(g.x() == 0 && g.y() == 0 ? QString(", left") : QString(", right"));
+    if (s->name() == main) label += " · main";
+    out << QVariantMap{{"name", s->name()}, {"label", label}};
+  }
+  return out;
 }
 
 void Bridge::launchApp(const QString& desktopId) {

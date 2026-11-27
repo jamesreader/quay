@@ -15,6 +15,7 @@ Window {
     property real ghostSize: 48
     property bool ghostRemove: false
     property int poofs: 0
+    property var dockWindow     // the overlay draws on the dock's screen
     readonly property bool needed: ghostShown || poofs > 0
 
     flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
@@ -30,6 +31,7 @@ Window {
     onNeededChanged: {
         if (needed) {
             hideLater.stop();
+            bridge.setLayerScreenLike(fx, dockWindow);
             visible = true;
         } else {
             hideLater.restart();
@@ -42,6 +44,8 @@ Window {
     }
 
     function poofAt(x, y, size) {
+        if (!visible)
+            bridge.setLayerScreenLike(fx, dockWindow);
         const p = poofComponent.createObject(stage, { cx: x, cy: y, size: size });
         poofs++;
         visible = true;

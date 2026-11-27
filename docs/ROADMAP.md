@@ -62,7 +62,8 @@ Principles the user has set:
 - Launchpad: DONE (`Launchpad.qml`; `system:launchpad` item, Meta key, `ToggleLaunchpad` on D-Bus).
 - Folder stacks: a fan or grid of a folder's newest files on hover.
 - System Settings page (KCM) wrapping the same QML pages.
-- Multiple screens; surviving monitor changes (1080p now, 4K later).
+- Multiple screens: DONE for choosing a screen (dock and bar each: main screen or a named one,
+  re-placed when screens change). Still to do: the dock on every screen at once.
 - Click feedback (icon darkens while pressed), tooltips styled like macOS.
 
 ## Later: more MDF parity

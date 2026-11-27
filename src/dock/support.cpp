@@ -10,7 +10,10 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QGuiApplication>
 #include <QJsonArray>
+#include <QScreen>
+#include <climits>
 #include <QJsonDocument>
 #include <QMessageBox>
 #include <QPushButton>
@@ -350,6 +353,35 @@ QVariantList resolveItems(const QStringList& raw) {
     items << item;
   }
   return items;
+}
+
+// ---- Screens --------------------------------------------------------------------------
+
+QString mainScreenName() {
+  QProcess p;
+  p.start("kscreen-doctor", {"-j"});
+  if (!p.waitForFinished(1500)) return {};
+  const QJsonArray outputs = QJsonDocument::fromJson(p.readAllStandardOutput()).object()["outputs"].toArray();
+  QString best;
+  int bestPriority = INT_MAX;
+  for (const auto& v : outputs) {
+    const QJsonObject o = v.toObject();
+    if (!o["enabled"].toBool()) continue;
+    const int priority = o["priority"].toInt(INT_MAX);
+    if (priority < bestPriority) {
+      bestPriority = priority;
+      best = o["name"].toString();
+    }
+  }
+  return best;
+}
+
+QScreen* screenFor(const QString& setting) {
+  const QString name = setting.isEmpty() || setting == "primary" ? mainScreenName() : setting;
+  for (QScreen* s : QGuiApplication::screens()) {
+    if (s->name() == name) return s;
+  }
+  return QGuiApplication::primaryScreen();
 }
 
 // ---- Trash ----------------------------------------------------------------------------
