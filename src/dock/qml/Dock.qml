@@ -1218,7 +1218,9 @@ Item {
             return;
         }
         const R = TaskManager.AbstractTasksModel;
-        const o = toScreen(0, 0);
+        // Window geometry is in desktop coordinates, so add where this screen sits on the desktop.
+        const local = toScreen(0, 0);
+        const o = { x: local.x + Screen.virtualX, y: local.y + Screen.virtualY };
         const rect = vertical ? { x: o.x + crossPos(0, restBand), y: o.y + s0, w: restBand, h: restLength }
                               : { x: o.x + s0, y: o.y + crossPos(0, restBand), w: restLength, h: restBand };
         let any = false;
