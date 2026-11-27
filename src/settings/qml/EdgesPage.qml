@@ -1,0 +1,141 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.formcard as FormCard
+
+FormCard.FormCardPage {
+    id: page
+    title: "Screen Edges"
+
+    property bool glow: kwin.effectEnabled("screenedge", true)
+    property real delay: kwin.value("Windows", "ElectricBorderDelay", 75)
+    property real pushback: kwin.value("Windows", "ElectricBorderPushbackPixels", 1)
+    property real cooldown: kwin.value("Windows", "ElectricBorderCooldown", 350)
+    function reread() {
+        glow = kwin.effectEnabled("screenedge", true);
+        delay = kwin.value("Windows", "ElectricBorderDelay", 75);
+        pushback = kwin.value("Windows", "ElectricBorderPushbackPixels", 1);
+        cooldown = kwin.value("Windows", "ElectricBorderCooldown", 350);
+    }
+
+    component CornerRow: FormCard.FormComboBoxDelegate {
+        id: row
+        property string key
+        readonly property var choices: [{ name: "Nothing", id: "none" }].concat(bridge.systemActionList())
+        model: choices
+        textRole: "name"
+        valueRole: "id"
+        currentIndex: Math.max(0, choices.findIndex(c => c.id === settings[row.key]))
+        onActivated: settings[row.key] = currentValue
+    }
+
+    FormCard.FormHeader { title: "Hot corners" }
+    FormCard.FormCard {
+        FormCard.FormTextDelegate {
+            text: "Rest the pointer in a corner and Quay does this. No glow and no pushing."
+            textItem.wrapMode: Text.Wrap
+        }
+        CornerRow { text: "Top left"; key: "cornerTopLeft" }
+        CornerRow { text: "Top right"; key: "cornerTopRight" }
+        CornerRow { text: "Bottom left"; key: "cornerBottomLeft" }
+        CornerRow { text: "Bottom right"; key: "cornerBottomRight" }
+        FormCard.FormDelegateSeparator {}
+        SliderRow {
+            text: "Rest in the corner for"
+            from: 0; to: 2000; stepSize: 50
+            unit: " ms"
+            zeroText: "at once"
+            value: settings.cornerDelayMs
+            defaultValue: settings.defaultCornerDelayMsValue
+            onMoved: (v) => settings.cornerDelayMs = Math.round(v)
+        }
+        SliderRow {
+            text: "Corner size"
+            from: 1; to: 20
+            unit: " px"
+            value: settings.cornerSize
+            defaultValue: settings.defaultCornerSizeValue
+            onMoved: (v) => settings.cornerSize = Math.round(v)
+        }
+    }
+
+    FormCard.FormHeader { title: "Your top bar, corners and other edges" }
+    FormCard.FormCard {
+        FormCard.FormTextDelegate {
+            text: "Quay's own dock doesn't use these: it never glows, and its delays are on the Hiding page. These are KWin's settings for everything else on a screen edge: your Plasma top bar when it's hidden, and the corner actions. The blue glow is KWin's Screen Edge effect, and a hidden panel waits for the pointer to push against the edge before it appears."
+            textItem.wrapMode: Text.Wrap
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormSwitchDelegate {
+            text: "Glow when the pointer nears an edge or corner"
+            checked: page.glow
+            onToggled: {
+                page.glow = checked;
+                kwin.setEffectEnabled("screenedge", checked);
+            }
+        }
+        FormCard.FormDelegateSeparator {}
+        SliderRow {
+            text: "Push-back"
+            description: "KWin nudges the pointer back off the edge this far, so you have to push into it. 0 shows a hidden panel the moment the pointer touches the edge (and runs corner actions as soon as you touch a corner)."
+            from: 0; to: 40
+            unit: " px"
+            zeroText: "none: instant"
+            value: page.pushback
+            onMoved: (v) => {
+                page.pushback = Math.round(v);
+                kwin.setOption("Windows", "ElectricBorderPushbackPixels", page.pushback);
+            }
+        }
+        FormCard.FormDelegateSeparator {}
+        SliderRow {
+            text: "Top bar (and corners): push for this long before it appears"
+            description: page.pushback === 0 && page.delay > 0
+                         ? "Push-back is 0, so KWin ignores this and reacts at once. Set push-back to at least 1 px for the wait to work."
+                         : "Keep pushing the pointer against the edge this long before your hidden top bar appears. KWin uses one wait for every edge and corner, so the corner actions wait too."
+            from: 0; to: 3000; stepSize: 50
+            unit: " ms"
+            zeroText: "at once"
+            value: page.delay
+            onMoved: (v) => {
+                page.delay = Math.round(v);
+                kwin.setOption("Windows", "ElectricBorderDelay", page.delay);
+                // KWin forgets a push that's gone on longer than the re-trigger wait, so keep
+                // that comfortably longer than the push itself.
+                if (page.cooldown < page.delay + 500) {
+                    page.cooldown = page.delay + 500;
+                    kwin.setOption("Windows", "ElectricBorderCooldown", page.cooldown);
+                }
+            }
+        }
+        FormCard.FormDelegateSeparator {}
+        SliderRow {
+            text: "Before an edge can trigger again"
+            description: "Kept at least half a second longer than the push, or long pushes would never count."
+            from: 0; to: 4000; stepSize: 50
+            unit: " ms"
+            value: page.cooldown
+            onMoved: (v) => {
+                page.cooldown = Math.max(Math.round(v), page.delay + 500);
+                kwin.setOption("Windows", "ElectricBorderCooldown", page.cooldown);
+            }
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormButtonDelegate {
+            icon.name: "edit-reset"
+            text: "Put these back to KDE's defaults"
+            onClicked: {
+                kwin.resetOption("Windows", "ElectricBorderPushbackPixels");
+                kwin.resetOption("Windows", "ElectricBorderDelay");
+                kwin.resetOption("Windows", "ElectricBorderCooldown");
+                kwin.setEffectEnabled("screenedge", true);
+                page.reread();
+            }
+        }
+        FormCard.FormButtonDelegate {
+            icon.name: "configure"
+            text: "Corner actions and more in KDE's settings"
+            onClicked: bridge.openSystemSettings("kcm_kwinscreenedges")
+        }
+    }
+}

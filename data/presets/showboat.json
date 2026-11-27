@@ -1,0 +1,20 @@
+{
+  "id": "showboat", "order": 50, "name": "Showboat",
+  "description": "Everything turned up: a big overshooting zoom, a glass shelf with reflections, glowing indicators, high bounces and slow, glowing window blurs.",
+  "quay": {
+    "ZoomRatio": 3.2, "ZoomReach": 3.5,
+    "RestOpacity": 0.85, "FadeInMs": 200, "LingerMs": 1500, "FadeOutMs": 500, "TooltipFadeMs": 140,
+    "ZoomInMs": 360, "ZoomInCurve": "OutBack", "ZoomOutMs": 540, "ZoomOutCurve": "InOutCubic",
+    "BounceHeight": 0.9, "BounceUpMs": 380, "BounceDownMs": 330, "LaunchBounces": 3,
+    "SlideInMs": 420, "SlideInCurve": "OutBack", "SlideOutMs": 380, "SlideOutCurve": "InCubic", "HideStyle": "slide-fade",
+    "Background": "shelf", "Reflection": true, "ReflectionOpacity": 0.35,
+    "IndicatorStyle": "glow", "ActiveIndicator": true,
+    "LabelStyle": "pill", "RearrangeMs": 320, "PopupDelayMs": 350
+  },
+  "kwin": {
+    "Effect-blurout": {"CloseDuration": 600, "OpenDuration": 500, "CloseBlurRadius": 56, "OpenBlurRadius": 48,
+                       "CloseScale": 1.10, "OpenScale": 1.08, "CloseCurve": "OutQuad", "OpenCurve": "OutQuad",
+                       "CloseFadeStart": 0.3, "OpenFadeStart": 0.3, "Glow": 0.35, "AnimateOpen": true},
+    "Effect-magiclamp": {"AnimationDuration": 650}
+  }
+}

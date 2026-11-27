@@ -1,0 +1,17 @@
+{
+  "id": "still", "order": 70, "name": "Still",
+  "description": "Reduced motion: no magnification or bouncing, nothing fades, and window effects are brief and blur-free.",
+  "quay": {
+    "ZoomRatio": 1.0,
+    "RestOpacity": 1.0, "FadeInMs": 0, "LingerMs": 0, "FadeOutMs": 0, "TooltipFadeMs": 0,
+    "ZoomInMs": 0, "ZoomOutMs": 0,
+    "BounceHeight": 0.0, "LaunchBounces": 0,
+    "SlideInMs": 0, "SlideOutMs": 0, "RearrangeMs": 0
+  },
+  "kwin": {
+    "Effect-blurout": {"CloseDuration": 120, "OpenDuration": 100, "CloseBlurRadius": 0, "OpenBlurRadius": 0,
+                       "CloseScale": 1.0, "OpenScale": 1.0, "CloseCurve": "Linear", "OpenCurve": "Linear",
+                       "CloseFadeStart": 0.0, "OpenFadeStart": 0.0, "Glow": 0, "AnimateOpen": true},
+    "Effect-magiclamp": {"AnimationDuration": 150}
+  }
+}

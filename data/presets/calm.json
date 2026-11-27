@@ -1,0 +1,19 @@
+{
+  "id": "calm", "order": 60, "name": "Calm",
+  "description": "Slow and soft: a faint dock that wakes up gently, small magnification, long dreamy fades.",
+  "quay": {
+    "ZoomRatio": 1.5, "ZoomReach": 4.0,
+    "RestOpacity": 0.35, "FadeInMs": 400, "LingerMs": 2500, "FadeOutMs": 900, "TooltipFadeMs": 220,
+    "ZoomInMs": 450, "ZoomInCurve": "InOutSine", "ZoomOutMs": 700, "ZoomOutCurve": "InOutSine",
+    "BounceHeight": 0.3, "BounceUpMs": 450, "BounceDownMs": 420, "LaunchBounces": 1,
+    "SlideInMs": 450, "SlideInCurve": "InOutSine", "SlideOutMs": 600, "SlideOutCurve": "InOutSine", "HideStyle": "fade",
+    "Background": "frosted", "Reflection": false, "IndicatorStyle": "line", "ActiveIndicator": false,
+    "RearrangeMs": 380, "PopupDelayMs": 600
+  },
+  "kwin": {
+    "Effect-blurout": {"CloseDuration": 620, "OpenDuration": 540, "CloseBlurRadius": 40, "OpenBlurRadius": 40,
+                       "CloseScale": 1.03, "OpenScale": 1.03, "CloseCurve": "InOutQuad", "OpenCurve": "InOutQuad",
+                       "CloseFadeStart": 0.35, "OpenFadeStart": 0.35, "Glow": 0, "AnimateOpen": true},
+    "Effect-magiclamp": {"AnimationDuration": 600}
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "mydockfinder", "order": 30, "name": "MyDockFinder",
+  "description": "Your old Windows dock: huge 4.4× magnification, translucent at rest, and it hides half a second after you leave.",
+  "quay": {
+    "ZoomRatio": 4.4, "ZoomReach": 3.5,
+    "RestOpacity": 0.5, "FadeInMs": 150, "LingerMs": 1000, "FadeOutMs": 350,
+    "ZoomInMs": 220, "ZoomInCurve": "OutCubic", "ZoomOutMs": 380, "ZoomOutCurve": "InOutQuad",
+    "BounceHeight": 0.6, "BounceUpMs": 320, "BounceDownMs": 280, "LaunchBounces": 2,
+    "AutoHide": "always", "ShowDelayMs": 200, "HideDelayMs": 500,
+    "SlideInMs": 240, "SlideInCurve": "OutCubic", "SlideOutMs": 300, "SlideOutCurve": "InCubic", "HideStyle": "slide-fade",
+    "Background": "none", "Reflection": false, "IndicatorStyle": "dot", "ActiveIndicator": false,
+    "LabelStyle": "pill", "PopupDelayMs": 300
+  },
+  "kwin": {
+    "Effect-blurout": {"CloseDuration": 400, "OpenDuration": 330, "CloseBlurRadius": 32, "OpenBlurRadius": 32,
+                       "CloseScale": 1.05, "OpenScale": 1.05, "CloseCurve": "Linear", "OpenCurve": "Linear",
+                       "CloseFadeStart": 0.2, "OpenFadeStart": 0.2, "Glow": 0, "AnimateOpen": true},
+    "Effect-magiclamp": {"AnimationDuration": 400}
+  }
+}

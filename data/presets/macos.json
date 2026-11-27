@@ -1,0 +1,20 @@
+{
+  "id": "macos", "order": 20, "name": "macOS",
+  "description": "Quick, light magnification on a frosted dock that never fades, a crisp bounce and the genie minimize.",
+  "quay": {
+    "ZoomRatio": 1.75, "ZoomReach": 2.5,
+    "RestOpacity": 1.0, "FadeInMs": 0, "LingerMs": 0, "FadeOutMs": 0, "TooltipFadeMs": 80,
+    "ZoomInMs": 120, "ZoomInCurve": "OutQuad", "ZoomOutMs": 220, "ZoomOutCurve": "OutQuad",
+    "BounceHeight": 0.55, "BounceUpMs": 280, "BounceDownMs": 260, "LaunchBounces": 1,
+    "ShowDelayMs": 400, "HideDelayMs": 300,
+    "SlideInMs": 300, "SlideInCurve": "OutCubic", "SlideOutMs": 300, "SlideOutCurve": "InOutCubic", "HideStyle": "slide",
+    "Background": "frosted", "BackgroundRadius": 18, "Reflection": false, "IndicatorStyle": "dot", "ActiveIndicator": false, "DotSize": 4,
+    "LabelStyle": "pill", "RearrangeMs": 220, "PopupDelayMs": 300
+  },
+  "kwin": {
+    "Effect-blurout": {"CloseDuration": 260, "OpenDuration": 230, "CloseBlurRadius": 20, "OpenBlurRadius": 20,
+                       "CloseScale": 1.02, "OpenScale": 1.02, "CloseCurve": "OutQuad", "OpenCurve": "OutQuad",
+                       "CloseFadeStart": 0.25, "OpenFadeStart": 0.25, "Glow": 0, "AnimateOpen": true},
+    "Effect-magiclamp": {"AnimationDuration": 450}
+  }
+}

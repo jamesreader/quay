@@ -1,0 +1,436 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every Quay dock setting, with its default and range. Stored in ~/.config/quayrc.
+     The dock applies changes live; the settings window edits these directly.
+
+     Keep existing keys and defaults stable: people's quayrc files only store the values
+     they changed, so changing a default changes their dock. -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <!-- quayrc for the real dock, quay-devrc for dev builds (see main.cpp) -->
+  <kcfgfile arg="true"/>
+
+  <group name="Dock">
+    <entry name="Edge" type="String">
+      <label>Screen edge: left, right or bottom</label>
+      <default>left</default>
+    </entry>
+    <entry name="Offset" type="Int">
+      <label>Distance from the centre of the edge, in px (negative = up or left)</label>
+      <default>0</default>
+      <min>-2000</min><max>2000</max>
+    </entry>
+    <entry name="ReserveSpace" type="Bool">
+      <label>Keep windows clear of the dock: maximized windows stop at its resting edge</label>
+      <default>false</default>
+    </entry>
+    <entry name="IconSize" type="Int">
+      <label>Icon size at rest</label>
+      <default>48</default>
+      <min>16</min><max>160</max>
+    </entry>
+    <entry name="ZoomSize" type="Int">
+      <label>Icon size under the pointer</label>
+      <default>96</default>
+      <min>16</min><max>320</max>
+    </entry>
+    <entry name="ZoomReach" type="Double">
+      <label>How many icons on each side the zoom reaches</label>
+      <default>3.0</default>
+      <min>1.0</min><max>8.0</max>
+    </entry>
+    <entry name="Spacing" type="Int">
+      <label>Gap between icons</label>
+      <default>8</default>
+      <min>0</min><max>48</max>
+    </entry>
+    <entry name="Padding" type="Int">
+      <label>Space between the icons and the dock's edges</label>
+      <default>10</default>
+      <min>2</min><max>48</max>
+    </entry>
+    <entry name="EdgeGap" type="Int">
+      <label>Space between the icons and the screen edge; -1 uses Padding</label>
+      <default>-1</default>
+      <min>-1</min><max>48</max>
+    </entry>
+    <entry name="IndicatorEdgeGap" type="Int">
+      <label>Distance from the screen edge to the running indicators; -1 centres them in the gap</label>
+      <default>-1</default>
+      <min>-1</min><max>40</max>
+    </entry>
+    <entry name="Launchers" type="StringList">
+      <label>Everything on the dock, in order. An app is its desktop file id. Special items:
+        "|" separator, "space" a blank gap, "@running" where open apps that aren't pinned go,
+        "quay:calendar", "quay:weather", "quay:trash", "system:showdesktop" (and the other
+        system:… actions), "folder:/some/path".</label>
+      <default>org.kde.dolphin,systemsettings,|,org.kde.konsole,|,firefox_firefox,google-chrome,|,com.anthropic.claude,steam,@running,|,quay:calendar,quay:weather,quay:trash</default>
+    </entry>
+    <entry name="CustomIcons" type="StringList">
+      <label>Your own icons, as "key|icon": key is an app's .desktop file name (lower case) or
+        another item's entry (system:lock, folder:/path, quay:trash); icon is a theme icon name
+        or an image file</label>
+      <default></default>
+    </entry>
+  </group>
+
+  <group name="Migrations">
+    <entry name="AddedWidgets" type="Bool">
+      <label>The calendar, weather and trash were added to an existing dock once</label>
+      <default>false</default>
+    </entry>
+  </group>
+
+  <group name="Behaviour">
+    <entry name="RestOpacity" type="Double">
+      <label>Opacity of the whole dock while the pointer is elsewhere</label>
+      <default>0.5</default>
+      <min>0.05</min><max>1.0</max>
+    </entry>
+    <entry name="FadeInMs" type="Int">
+      <default>150</default>
+      <min>0</min><max>3000</max>
+    </entry>
+    <entry name="LingerMs" type="Int">
+      <label>How long the dock stays solid after the pointer leaves</label>
+      <default>1000</default>
+      <min>0</min><max>10000</max>
+    </entry>
+    <entry name="FadeOutMs" type="Int">
+      <default>350</default>
+      <min>0</min><max>5000</max>
+    </entry>
+    <entry name="ShowTooltips" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="TooltipFadeMs" type="Int">
+      <default>100</default>
+      <min>0</min><max>1000</max>
+    </entry>
+    <entry name="LockIcons" type="Bool">
+      <label>Stop icons being dragged around or off the dock</label>
+      <default>false</default>
+    </entry>
+    <entry name="PopupDelayMs" type="Int">
+      <label>Hover time before the calendar, weather or folder popup opens</label>
+      <default>450</default>
+      <min>0</min><max>3000</max>
+    </entry>
+    <entry name="PreviewsEnabled" type="Bool">
+      <label>Hovering a running app shows live previews of its windows</label>
+      <default>true</default>
+    </entry>
+    <entry name="PreviewDelayMs" type="Int">
+      <default>350</default>
+      <min>0</min><max>3000</max>
+    </entry>
+    <entry name="PreviewWidth" type="Int">
+      <default>300</default>
+      <min>140</min><max>600</max>
+    </entry>
+    <entry name="RearrangeMs" type="Int">
+      <label>How long icons take to slide into a new place (drag, add, remove)</label>
+      <default>240</default>
+      <min>0</min><max>1500</max>
+    </entry>
+    <entry name="ClickDarken" type="Bool">
+      <label>Darken an icon while it's pressed</label>
+      <default>true</default>
+    </entry>
+    <entry name="Sounds" type="Bool">
+      <label>Play sounds (emptying the trash, removing an icon)</label>
+      <default>true</default>
+    </entry>
+  </group>
+
+  <group name="AutoHide">
+    <entry name="AutoHide" type="String">
+      <label>off, always, dodge (hide when any window overlaps the dock) or dodge-active (hide when the focused window does)</label>
+      <default>off</default>
+    </entry>
+    <entry name="ShowDelayMs" type="Int">
+      <label>How long the pointer rests on the screen edge before the hidden dock appears</label>
+      <default>200</default>
+      <min>0</min><max>3000</max>
+    </entry>
+    <entry name="HideDelayMs" type="Int">
+      <label>How long the dock waits after the pointer leaves before it hides</label>
+      <default>600</default>
+      <min>0</min><max>10000</max>
+    </entry>
+    <entry name="SlideInMs" type="Int">
+      <default>260</default>
+      <min>0</min><max>2000</max>
+    </entry>
+    <entry name="SlideInCurve" type="String">
+      <default>OutCubic</default>
+    </entry>
+    <entry name="SlideOutMs" type="Int">
+      <default>320</default>
+      <min>0</min><max>2000</max>
+    </entry>
+    <entry name="SlideOutCurve" type="String">
+      <default>InCubic</default>
+    </entry>
+    <entry name="HideStyle" type="String">
+      <label>slide (off the edge), fade (away), slide-fade, ghost (stays put, faded down to
+        GhostOpacity; hover it to bring it back) or shrink (sinks into the edge)</label>
+      <default>slide</default>
+    </entry>
+    <entry name="GhostOpacity" type="Double">
+      <label>How visible the dock stays while hidden in the ghost style</label>
+      <default>0.18</default>
+      <min>0.0</min><max>0.9</max>
+    </entry>
+    <entry name="RevealZone" type="String">
+      <label>dock (only along the dock) or edge (anywhere along its screen edge)</label>
+      <default>dock</default>
+    </entry>
+    <entry name="EdgeTriggerPx" type="Int">
+      <label>Thickness of the strip along the edge that reveals the hidden dock</label>
+      <default>2</default>
+      <min>1</min><max>16</max>
+    </entry>
+    <entry name="RevealOnAttention" type="Bool">
+      <label>Show the hidden dock while an app is launching or asking for attention</label>
+      <default>true</default>
+    </entry>
+  </group>
+
+  <group name="Animation">
+    <entry name="ZoomInMs" type="Int">
+      <default>280</default>
+      <min>0</min><max>2000</max>
+    </entry>
+    <entry name="ZoomInCurve" type="String">
+      <default>OutQuad</default>
+    </entry>
+    <entry name="ZoomOutMs" type="Int">
+      <default>460</default>
+      <min>0</min><max>3000</max>
+    </entry>
+    <entry name="ZoomOutCurve" type="String">
+      <default>InOutQuad</default>
+    </entry>
+    <entry name="BounceHeight" type="Double">
+      <label>Launch bounce height, as a fraction of the icon size</label>
+      <default>0.45</default>
+      <min>0.0</min><max>1.5</max>
+    </entry>
+    <entry name="BounceUpMs" type="Int">
+      <default>340</default>
+      <min>50</min><max>2000</max>
+    </entry>
+    <entry name="BounceDownMs" type="Int">
+      <default>300</default>
+      <min>50</min><max>2000</max>
+    </entry>
+    <entry name="LaunchBounces" type="Int">
+      <label>Minimum number of hops when launching</label>
+      <default>2</default>
+      <min>0</min><max>10</max>
+    </entry>
+    <entry name="LaunchTimeoutMs" type="Int">
+      <label>Stop bouncing if no window has appeared after this long</label>
+      <default>15000</default>
+      <min>1000</min><max>120000</max>
+    </entry>
+  </group>
+
+  <group name="Look">
+    <entry name="Background" type="String">
+      <label>none, glass, frosted or shelf</label>
+      <default>none</default>
+    </entry>
+    <entry name="BackgroundColor" type="Color">
+      <label>Tint of the glass, frosted and shelf backgrounds</label>
+      <default>36,36,42,150</default>
+    </entry>
+    <entry name="BackgroundRadius" type="Int">
+      <default>16</default>
+      <min>0</min><max>48</max>
+    </entry>
+    <entry name="Reflection" type="Bool">
+      <label>Mirror the icons in the dock's floor</label>
+      <default>false</default>
+    </entry>
+    <entry name="ReflectionOpacity" type="Double">
+      <default>0.3</default>
+      <min>0.0</min><max>1.0</max>
+    </entry>
+    <entry name="DotSize" type="Double">
+      <default>5.0</default>
+      <min>0.0</min><max>16.0</max>
+    </entry>
+    <entry name="DotColor" type="Color">
+      <default>158,158,166,242</default>
+    </entry>
+    <entry name="IndicatorStyle" type="String">
+      <label>dot, dots (one per window, up to three), line, glow or none</label>
+      <default>dot</default>
+    </entry>
+    <entry name="ActiveIndicator" type="Bool">
+      <label>Make the focused app's indicator stand out</label>
+      <default>false</default>
+    </entry>
+    <entry name="ActiveColor" type="Color">
+      <default>61,174,233,255</default>
+    </entry>
+    <entry name="AutoSeparator" type="Bool">
+      <label>Separator between pinned apps and other open apps</label>
+      <default>true</default>
+    </entry>
+    <entry name="SeparatorWidth" type="Int">
+      <label>Room a separator takes at rest</label>
+      <default>18</default>
+      <min>4</min><max>64</max>
+    </entry>
+    <entry name="SeparatorColor" type="Color">
+      <default>140,140,148,204</default>
+    </entry>
+    <entry name="LabelStyle" type="String">
+      <label>pill (dark rounded label with a pointer) or plain</label>
+      <default>pill</default>
+    </entry>
+  </group>
+
+  <group name="Calendar">
+    <entry name="CalendarWeekNumbers" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="CalendarApp" type="String">
+      <label>Desktop id of the app a click on the calendar opens; empty opens the popup</label>
+      <default></default>
+    </entry>
+  </group>
+
+  <group name="Weather">
+    <entry name="WeatherPlace" type="String">
+      <label>Name shown for the weather location; empty until you choose one</label>
+      <default></default>
+    </entry>
+    <entry name="WeatherLatitude" type="Double">
+      <default>0.0</default>
+      <min>-90.0</min><max>90.0</max>
+    </entry>
+    <entry name="WeatherLongitude" type="Double">
+      <default>0.0</default>
+      <min>-180.0</min><max>180.0</max>
+    </entry>
+    <entry name="WeatherUnits" type="String">
+      <label>auto (from your locale), metric or imperial</label>
+      <default>auto</default>
+    </entry>
+    <entry name="WeatherAnimation" type="String">
+      <label>always, hover (only while the dock is in use) or off</label>
+      <default>always</default>
+    </entry>
+    <entry name="WeatherShowTemperature" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="WeatherRefreshMinutes" type="Int">
+      <default>20</default>
+      <min>5</min><max>240</max>
+    </entry>
+  </group>
+
+  <group name="Bar">
+    <entry name="BarEnabled" type="Bool">
+      <label>Show Quay's top bar</label>
+      <default>false</default>
+    </entry>
+    <entry name="BarHeight" type="Int">
+      <default>30</default>
+      <min>18</min><max>72</max>
+    </entry>
+    <entry name="BarAutoHide" type="String">
+      <label>off, always or dodge (when a window overlaps it)</label>
+      <default>off</default>
+    </entry>
+    <entry name="BarShowDelayMs" type="Int">
+      <label>How long the pointer rests on the top edge before the hidden bar appears</label>
+      <default>1500</default>
+      <min>0</min><max>5000</max>
+    </entry>
+    <entry name="BarHideDelayMs" type="Int">
+      <default>800</default>
+      <min>0</min><max>10000</max>
+    </entry>
+    <entry name="BarSlideMs" type="Int">
+      <default>220</default>
+      <min>0</min><max>1500</max>
+    </entry>
+    <entry name="BarOpacity" type="Double">
+      <label>Opacity of the bar's background (it's frosted: the blur shows through)</label>
+      <default>0.55</default>
+      <min>0.0</min><max>1.0</max>
+    </entry>
+    <entry name="BarShowAppMenu" type="Bool">
+      <label>The focused app's own menus (File, Edit, …)</label>
+      <default>true</default>
+    </entry>
+    <entry name="BarTrayIconSize" type="Int">
+      <label>Tray icon size in px; 0 sizes them to the bar</label>
+      <default>0</default>
+      <min>0</min><max>64</max>
+    </entry>
+    <entry name="BarTraySpacing" type="Int">
+      <label>Space between tray icons</label>
+      <default>2</default>
+      <min>0</min><max>32</max>
+    </entry>
+    <entry name="BarShowControlCenter" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="BarShowTray" type="Bool">
+      <label>Tray icons of running apps (Discord, Steam, KDE Connect, …)</label>
+      <default>true</default>
+    </entry>
+    <entry name="BarMenuHoverSwitch" type="Bool">
+      <label>With one app menu open, moving over another title opens that one</label>
+      <default>true</default>
+    </entry>
+    <entry name="BarShowSeconds" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="BarShowDate" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="BarShowWeather" type="Bool">
+      <default>true</default>
+    </entry>
+  </group>
+
+  <group name="Corners">
+    <entry name="CornerTopLeft" type="String">
+      <label>What resting the pointer in each corner does: none, or a system action id
+        (showdesktop, windows, overview, launcher, search, lock, sleep, logout, restart, shutdown)</label>
+      <default>none</default>
+    </entry>
+    <entry name="CornerTopRight" type="String"><default>none</default></entry>
+    <entry name="CornerBottomLeft" type="String"><default>windows</default></entry>
+    <entry name="CornerBottomRight" type="String"><default>showdesktop</default></entry>
+    <entry name="CornerDelayMs" type="Int">
+      <default>200</default>
+      <min>0</min><max>3000</max>
+    </entry>
+    <entry name="CornerSize" type="Int">
+      <label>How many pixels into the corner count</label>
+      <default>3</default>
+      <min>1</min><max>20</max>
+    </entry>
+  </group>
+
+  <group name="Links">
+    <entry name="LinkZoom" type="Bool"><default>false</default></entry>
+    <entry name="LinkBounce" type="Bool"><default>false</default></entry>
+    <entry name="LinkFade" type="Bool"><default>false</default></entry>
+    <entry name="LinkSlide" type="Bool"><default>false</default></entry>
+    <entry name="LinkDelays" type="Bool"><default>false</default></entry>
+    <entry name="LinkBlurDuration" type="Bool"><default>false</default></entry>
+    <entry name="LinkBlurRadius" type="Bool"><default>true</default></entry>
+    <entry name="LinkBlurScale" type="Bool"><default>true</default></entry>
+    <entry name="LinkBlurCurve" type="Bool"><default>false</default></entry>
+    <entry name="LinkBlurFade" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

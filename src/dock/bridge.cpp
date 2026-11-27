@@ -1,0 +1,1003 @@
+#include "bridge.h"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QLabel>
+#include <QLocale>
+#include <QMenu>
+#include <QPolygon>
+#include <QProcess>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickView>
+#include <QQuickWindow>
+#include <QSlider>
+#include <QStandardPaths>
+#include <QStyle>
+#include <QTimer>
+#include <QUrl>
+#include <QWidgetAction>
+
+#include <KLocalizedQmlContext>
+#include <KWindowEffects>
+#include <LayerShellQt/Window>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "kwineffects.h"
+#include "quaysettings.h"
+#include "support.h"
+
+QPixmap IconProvider::requestPixmap(const QString& id, QSize* size, const QSize& requestedSize) {
+  const QSize want = requestedSize.isValid() ? requestedSize : QSize(256, 256);
+  QString key = QUrl::fromPercentEncoding(id.toUtf8());
+  key = key.left(key.indexOf('?') >= 0 ? key.indexOf('?') : key.size());
+  QIcon icon = store_->get(key);
+  if (icon.isNull()) {
+    icon = key.startsWith('/') || key.startsWith(":/") ? QIcon(key) : QIcon::fromTheme(key);
+  }
+  if (icon.isNull()) {
+    icon = QIcon::fromTheme("application-x-executable");
+  }
+  QPixmap pixmap = icon.pixmap(want, 1.0);
+  if (size) {
+    *size = pixmap.size();
+  }
+  return pixmap;
+}
+
+namespace {
+
+// A slider inside a menu: drag it and the dock follows while the menu stays open.
+void addSlider(QMenu* menu, const QString& label, int min, int max, int step, int value,
+               const std::function<QString(int)>& format, const std::function<void(int)>& apply) {
+  auto* widget = new QWidget;
+  auto* layout = new QHBoxLayout(widget);
+  const int indent = menu->style()->pixelMetric(QStyle::PM_SmallIconSize) +
+                     2 * menu->style()->pixelMetric(QStyle::PM_MenuHMargin) + 6;
+  layout->setContentsMargins(indent, 3, 10, 3);
+  layout->setSpacing(10);
+  auto* name = new QLabel(label);
+  auto* slider = new QSlider(Qt::Horizontal);
+  slider->setRange(min, max);
+  slider->setSingleStep(step);
+  slider->setPageStep(step * 4);
+  slider->setValue(value);
+  slider->setMinimumWidth(170);
+  auto* shown = new QLabel(format(value));
+  shown->setMinimumWidth(shown->fontMetrics().horizontalAdvance(QStringLiteral("00000 ms")));
+  shown->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  QPalette dim = shown->palette();
+  dim.setColor(QPalette::WindowText, dim.color(QPalette::Disabled, QPalette::WindowText));
+  shown->setPalette(dim);
+  layout->addWidget(name);
+  layout->addWidget(slider, 1);
+  layout->addWidget(shown);
+  QObject::connect(slider, &QSlider::valueChanged, widget, [=](int v) {
+    const int snapped = min + qRound(double(v - min) / step) * step;
+    shown->setText(format(snapped));
+    apply(snapped);
+  });
+  auto* action = new QWidgetAction(menu);
+  action->setDefaultWidget(widget);
+  menu->addAction(action);
+}
+
+// A set of mutually exclusive choices for one string setting.
+void addChoices(QMenu* menu, const QList<QPair<QString, QString>>& choices, const QString& current,
+                const std::function<void(const QString&)>& apply) {
+  auto* group = new QActionGroup(menu);
+  group->setExclusive(true);
+  for (const auto& [value, text] : choices) {
+    auto* a = menu->addAction(text);
+    a->setCheckable(true);
+    a->setChecked(value == current);
+    group->addAction(a);
+    QObject::connect(a, &QAction::triggered, menu, [apply, value] { apply(value); });
+  }
+}
+
+QAction* addToggle(QMenu* menu, const QString& icon, const QString& text, bool checked,
+                   const std::function<void(bool)>& apply) {
+  auto* a = menu->addAction(QIcon::fromTheme(icon), text);
+  a->setCheckable(true);
+  a->setChecked(checked);
+  QObject::connect(a, &QAction::toggled, menu, apply);
+  return a;
+}
+
+QString ms(int v) { return QString("%1 ms").arg(v); }
+
+// Calendar apps a click on the calendar can open, best first.
+QString findCalendarApp() {
+  const QString configured = QuaySettings::calendarApp();
+  if (!configured.isEmpty() && findDesktopEntry(configured).isValid()) return configured;
+  for (const QString id : {"org.kde.merkuro.calendar", "org.kde.korganizer", "org.gnome.Calendar",
+                           "thunderbird"}) {
+    if (findDesktopEntry(id).isValid()) return id;
+  }
+  return {};
+}
+
+}  // namespace
+
+Bridge::Bridge(QQuickView* view, IconStore* icons, KWinEffects* kwin, Presets* presets, Trash* trash)
+    : view_(view), icons_(icons), kwin_(kwin), presets_(presets), trash_(trash) {
+  rebuildItems();
+  connect(QuaySettings::self(), &QuaySettings::LaunchersChanged, this, &Bridge::rebuildItems);
+  connect(trash_, &Trash::changed, this, &Bridge::trashChanged);
+  connect(QuaySettings::self(), &QuaySettings::CustomIconsChanged, this, [this] {
+    ++iconRevision_;
+    emit customIconsChanged();
+  });
+  connect(trash_, &Trash::emptied, this, [this] { playSound("trash-empty"); });
+
+  // Which preset is current changes with any setting, so re-check after a pause.
+  auto* presetCheck = new QTimer(this);
+  presetCheck->setSingleShot(true);
+  presetCheck->setInterval(300);
+  connect(presetCheck, &QTimer::timeout, this, &Bridge::presetsChanged);
+  const QMetaObject* meta = QuaySettings::self()->metaObject();
+  for (int i = meta->propertyOffset(); i < meta->propertyCount(); ++i) {
+    const QMetaProperty property = meta->property(i);
+    if (property.hasNotifySignal()) {
+      connect(QuaySettings::self(), property.notifySignal(), presetCheck,
+              presetCheck->metaObject()->method(presetCheck->metaObject()->indexOfSlot("start()")));
+    }
+  }
+  connect(kwin_, &KWinEffects::changed, presetCheck, qOverload<>(&QTimer::start));
+  connect(presets_, &Presets::changed, this, &Bridge::presetsChanged);
+
+  QDBusConnection::sessionBus().connect("org.kde.KWin", "/KWin", "org.kde.KWin", "showingDesktopChanged",
+                                        this, SLOT(onShowingDesktop(bool)));
+
+  // Badge counts and progress: the LauncherEntry API used by Discord, Telegram,
+  // Thunderbird and others. Any app on the session bus may send it.
+  QDBusConnection::sessionBus().connect(QString(), QString(), "com.canonical.Unity.LauncherEntry",
+                                        "Update", this,
+                                        SLOT(onLauncherEntryUpdate(QString, QVariantMap)));
+  badgeSenders_.setConnection(QDBusConnection::sessionBus());
+  badgeSenders_.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+  connect(&badgeSenders_, &QDBusServiceWatcher::serviceUnregistered, this,
+          [this](const QString& service) {
+            // The app went away: drop its badges.
+            bool changed = false;
+            for (auto it = badgeOwners_.begin(); it != badgeOwners_.end();) {
+              if (it.value() == service) {
+                badges_.remove(it.key());
+                it = badgeOwners_.erase(it);
+                changed = true;
+              } else {
+                ++it;
+              }
+            }
+            badgeSenders_.removeWatchedService(service);
+            if (changed) {
+              ++badgeRevision_;
+              emit badgesChanged();
+            }
+          });
+}
+
+int Bridge::trashCount() const { return trash_->count(); }
+bool Bridge::devBuild() const { return QUAY_DEV_BUILD; }
+bool Bridge::imperial() const {
+  return QLocale().measurementSystem() == QLocale::ImperialUSSystem;
+}
+QString Bridge::currentPreset() const { return presets_->current(); }
+
+// ---- Icons ----------------------------------------------------------------------------
+
+QString Bridge::iconUrl(const QVariant& decoration, const QString& key) {
+  const QIcon icon = decoration.value<QIcon>();
+  if (icon.isNull()) {
+    return "image://icon/application-x-executable";
+  }
+  const QString storeKey = "task:" + key;
+  icons_->put(storeKey, icon);
+  return "image://icon/" + QString::fromUtf8(QUrl::toPercentEncoding(storeKey)) + "?" +
+         QString::number(icon.cacheKey());
+}
+
+// ---- Custom icons ---------------------------------------------------------------------
+
+QString Bridge::customIcon(const QString& key) const {
+  if (key.isEmpty()) return {};
+  const QString prefix = key + '|';
+  for (const auto& entry : QuaySettings::customIcons()) {
+    if (entry.startsWith(prefix, Qt::CaseInsensitive)) return entry.mid(prefix.size());
+  }
+  return {};
+}
+
+void Bridge::setCustomIcon(const QString& key, const QString& icon) {
+  if (key.isEmpty()) return;
+  QString value = icon.trimmed();
+  if (value.startsWith("file://")) value = QUrl(value).toLocalFile();
+  QStringList list = QuaySettings::customIcons();
+  const QString prefix = key + '|';
+  list.erase(std::remove_if(list.begin(), list.end(),
+                            [&](const QString& e) { return e.startsWith(prefix, Qt::CaseInsensitive); }),
+             list.end());
+  if (!value.isEmpty()) list << prefix + value;
+  QuaySettings::setCustomIcons(list);
+}
+
+// ---- The item list --------------------------------------------------------------------
+
+void Bridge::rebuildItems() {
+  const QVariantList items = resolveItems(QuaySettings::launchers());
+  QStringList urls;
+  for (const auto& v : items) {
+    const QVariantMap item = v.toMap();
+    if (item["type"] == "app") urls << item["url"].toString();
+    if (item["type"] == "missing" && !item["raw"].toString().contains(':')) {
+      std::fprintf(stderr, "quay: no desktop file for %s, skipped\n", qPrintable(item["raw"].toString()));
+    }
+  }
+  if (urls != launcherUrls_ || items != items_) {
+    launcherUrls_ = urls;
+    items_ = items;
+    emit itemsChanged();
+  }
+}
+
+QVariantMap Bridge::describeLauncher(const QString& raw) const {
+  const QVariantList items = resolveItems({raw});
+  QVariantMap item = items.isEmpty() ? QVariantMap{} : items.first().toMap();
+  item["found"] = item["type"] != "missing";
+  return item;
+}
+
+QVariantList Bridge::appCatalog() const {
+  QVariantList out;
+  for (const auto& app : allApplications()) {
+    out << QVariantMap{{"id", app.id},          {"name", app.name},
+                       {"genericName", app.genericName}, {"comment", app.comment},
+                       {"icon", app.icon},      {"keywords", app.keywords},
+                       {"categories", app.categories}};
+  }
+  return out;
+}
+
+QVariantList Bridge::systemActionList() const {
+  QVariantList out;
+  for (const auto& a : systemActions()) out << QVariantMap{{"id", a.id}, {"name", a.name}, {"icon", a.icon}};
+  return out;
+}
+
+int Bridge::indexOfRaw(const QString& raw) const {
+  const QStringList list = QuaySettings::launchers();
+  for (int i = 0; i < list.size(); ++i) {
+    if (list[i].trimmed().compare(raw, Qt::CaseInsensitive) == 0) return i;
+  }
+  return -1;
+}
+
+int Bridge::defaultInsertIndex(const QString& raw) const {
+  const QStringList list = QuaySettings::launchers();
+  if (raw.startsWith("quay:")) {
+    if (raw != "quay:trash") {
+      const int trash = indexOfRaw("quay:trash");
+      if (trash >= 0) return trash;
+    }
+    return list.size();
+  }
+  const int running = indexOfRaw("@running");
+  return running >= 0 ? running : list.size();
+}
+
+void Bridge::insertItem(int index, const QString& raw) {
+  const QString entry = raw.trimmed();
+  if (entry.isEmpty()) return;
+  QStringList list = QuaySettings::launchers();
+  const bool repeatable = entry == "|" || entry == "space";
+  const int existing = repeatable ? -1 : indexOfRaw(entry);
+  if (index < 0 || index > list.size()) index = defaultInsertIndex(entry);
+  if (existing >= 0) {
+    moveItem(existing, index);
+    return;
+  }
+  list.insert(index, entry);
+  QuaySettings::setLaunchers(list);
+}
+
+void Bridge::removeItem(int index) {
+  QStringList list = QuaySettings::launchers();
+  if (index < 0 || index >= list.size()) return;
+  list.removeAt(index);
+  QuaySettings::setLaunchers(list);
+}
+
+void Bridge::moveItem(int from, int to) {
+  QStringList list = QuaySettings::launchers();
+  if (from < 0 || from >= list.size()) return;
+  to = qBound(0, to, int(list.size()));
+  const QString entry = list.takeAt(from);
+  if (to > from) --to;
+  list.insert(to, entry);
+  QuaySettings::setLaunchers(list);
+}
+
+QString Bridge::desktopIdForUrl(const QString& url) const { return desktopIdFromUrl(url); }
+
+bool Bridge::isPinned(const QString& id) const {
+  for (const auto& v : items_) {
+    const QVariantMap item = v.toMap();
+    if (item["type"] == "app" && item["id"].toString().compare(id, Qt::CaseInsensitive) == 0) return true;
+  }
+  return false;
+}
+
+void Bridge::setPinned(const QString& id, bool pinned) {
+  if (pinned) {
+    if (!isPinned(id)) insertItem(-1, id);
+    return;
+  }
+  QStringList list = QuaySettings::launchers();
+  list.erase(std::remove_if(list.begin(), list.end(),
+                            [&](const QString& l) {
+                              QString s = l.trimmed();
+                              if (s.endsWith(".desktop")) s.chop(8);
+                              return s.compare(id, Qt::CaseInsensitive) == 0;
+                            }),
+             list.end());
+  QuaySettings::setLaunchers(list);
+}
+
+// ---- Clicks on things that aren't apps ------------------------------------------------
+
+void Bridge::activateItem(const QVariantMap& item) {
+  const QString type = item["type"].toString();
+  const QString id = item["id"].toString();
+  if (type == "system") {
+    runSystemAction(id);
+  } else if (type == "folder") {
+    openUrl(item["url"].toString());
+  } else if (type == "widget" && id == "trash") {
+    openTrash();
+  } else if (type == "widget" && id == "calendar" && !QuaySettings::calendarApp().isEmpty()) {
+    const auto entry = findDesktopEntry(QuaySettings::calendarApp());
+    if (entry.isValid()) runExec(entry.exec);
+  }
+}
+
+void Bridge::openUrl(const QString& url) {
+  if (!QProcess::startDetached("kde-open", {url})) QProcess::startDetached("xdg-open", {url});
+}
+
+void Bridge::trashUrls(const QStringList& urls) {
+  trash_->trash(urls);
+  playSound("trash-empty");
+}
+void Bridge::emptyTrash() { trash_->empty(true); }
+void Bridge::openTrash() { trash_->open(); }
+
+void Bridge::openSystemSettings(const QString& module) {
+  QProcess::startDetached("systemsettings", {module});
+}
+
+void Bridge::playSound(const QString& name) {
+  if (!QuaySettings::sounds()) return;
+  for (const QString dir : {"/usr/share/sounds/ocean/stereo/", "/usr/share/sounds/freedesktop/stereo/"}) {
+    for (const QString ext : {".oga", ".ogg", ".wav"}) {
+      const QString path = dir + name + ext;
+      if (QFile::exists(path)) {
+        if (!QProcess::startDetached("pw-play", {path})) QProcess::startDetached("paplay", {path});
+        return;
+      }
+    }
+  }
+}
+
+// ---- Windows --------------------------------------------------------------------------
+
+void Bridge::setInputRect(qreal x, qreal y, qreal w, qreal h) {
+  QRect rect = QRectF(x, y, w, h).toAlignedRect();
+  if (rect.width() < 1) rect.setWidth(1);  // an empty mask would mean "everywhere"
+  if (rect.height() < 1) rect.setHeight(1);
+  const QRegion region(rect);
+  if (region != inputRegion_) {
+    inputRegion_ = region;
+    view_->setMask(region);
+  }
+}
+
+namespace {
+QRegion roundedRegion(const QRect& rect, int radius) {
+  const int d = qMin(2 * radius, qMin(rect.width(), rect.height()));
+  QRegion region(rect.adjusted(d / 2, 0, -d / 2, 0));
+  region += rect.adjusted(0, d / 2, 0, -d / 2);
+  if (d > 0) {
+    region += QRegion(rect.left(), rect.top(), d, d, QRegion::Ellipse);
+    region += QRegion(rect.right() - d + 1, rect.top(), d, d, QRegion::Ellipse);
+    region += QRegion(rect.left(), rect.bottom() - d + 1, d, d, QRegion::Ellipse);
+    region += QRegion(rect.right() - d + 1, rect.bottom() - d + 1, d, d, QRegion::Ellipse);
+  }
+  return region;
+}
+}  // namespace
+
+void Bridge::setBlurRect(qreal x, qreal y, qreal w, qreal h, qreal radius) {
+  const QRect rect = QRectF(x, y, w, h).toAlignedRect();
+  const bool on = rect.width() > 0 && rect.height() > 0;
+  const QRegion region = on ? roundedRegion(rect, qRound(radius)) : QRegion();
+  if (on == blurOn_ && region == blurRegion_) return;
+  blurOn_ = on;
+  blurRegion_ = region;
+  KWindowEffects::enableBlurBehind(view_, on, region);
+}
+
+void Bridge::setBlurPolygon(const QVariantList& points) {
+  QPolygon polygon;
+  for (const auto& p : points) {
+    const QPointF pt = p.toPointF();
+    polygon << pt.toPoint();
+  }
+  const bool on = polygon.size() >= 3;
+  const QRegion region = on ? QRegion(polygon) : QRegion();
+  if (on == blurOn_ && region == blurRegion_) return;
+  blurOn_ = on;
+  blurRegion_ = region;
+  KWindowEffects::enableBlurBehind(view_, on, region);
+}
+
+void Bridge::setWindowBlur(QObject* window, qreal x, qreal y, qreal w, qreal h, qreal radius) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win) return;
+  const QRect rect = QRectF(x, y, w, h).toAlignedRect();
+  if (rect.width() <= 0 || rect.height() <= 0) {
+    KWindowEffects::enableBlurBehind(win, false);
+    return;
+  }
+  KWindowEffects::enableBlurBehind(win, true, roundedRegion(rect, qRound(radius)));
+}
+
+void Bridge::setupLayerWindow(QObject* window, const QString& scope, const QString& layer, bool keyboard) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win) return;
+  auto* l = LayerShellQt::Window::get(win);
+  l->setScope(scope);
+  l->setLayer(layer == "overlay"  ? LayerShellQt::Window::LayerOverlay
+              : layer == "bottom" ? LayerShellQt::Window::LayerBottom
+              : layer == "background" ? LayerShellQt::Window::LayerBackground
+                                      : LayerShellQt::Window::LayerTop);
+  l->setKeyboardInteractivity(keyboard ? LayerShellQt::Window::KeyboardInteractivityOnDemand
+                                       : LayerShellQt::Window::KeyboardInteractivityNone);
+  l->setActivateOnShow(false);
+}
+
+void Bridge::placeLayerWindow(QObject* window, const QString& anchors, int left, int top, int right,
+                              int bottom, int exclusive) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win) return;
+  auto* l = LayerShellQt::Window::get(win);
+  LayerShellQt::Window::Anchors a;
+  if (anchors.contains("top")) a.setFlag(LayerShellQt::Window::AnchorTop);
+  if (anchors.contains("bottom")) a.setFlag(LayerShellQt::Window::AnchorBottom);
+  if (anchors.contains("left")) a.setFlag(LayerShellQt::Window::AnchorLeft);
+  if (anchors.contains("right")) a.setFlag(LayerShellQt::Window::AnchorRight);
+  l->setAnchors(a);
+  l->setMargins(QMargins(left, top, right, bottom));
+  l->setExclusiveZone(exclusive);
+}
+
+void Bridge::setWindowInput(QObject* window, qreal x, qreal y, qreal w, qreal h) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win) return;
+  QRect rect = QRectF(x, y, w, h).toAlignedRect();
+  if (rect.width() < 1) rect.setWidth(1);
+  if (rect.height() < 1) rect.setHeight(1);
+  win->setMask(QRegion(rect));
+}
+
+void Bridge::showBarMenu(QObject* window, qreal x, qreal y) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win) return;
+  auto* menu = new QMenu;
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  menu->addSection(QIcon(":/quay/icons/quay.svg"), "Quay");
+  menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
+  menu->addAction(QIcon::fromTheme("view-split-top-bottom"), "Bar Settings…", this, [this] { showSettings("Bar"); });
+  menu->addAction(QIcon::fromTheme("systemsettings"), "System Settings", this,
+                  [] { QProcess::startDetached("systemsettings", {}); });
+  menu->addSeparator();
+  for (const QString id : {"lock", "sleep", "restart", "shutdown", "logout"}) {
+    const auto* a = findSystemAction(id);
+    if (a) menu->addAction(QIcon::fromTheme(a->icon), a->name, this, [id] { runSystemAction(id); });
+  }
+  menu->winId();
+  menu->windowHandle()->setTransientParent(win);
+  connect(menu, &QMenu::aboutToHide, this, [this] {
+    QTimer::singleShot(0, this, [this] { menuOpen_ = false; emit menuOpenChanged(); });
+  });
+  menuOpen_ = true;
+  emit menuOpenChanged();
+  menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
+}
+
+void Bridge::setDockMetrics(qreal thickness, qreal restBand) {
+  if (qFuzzyCompare(thickness, thickness_) && qFuzzyCompare(restBand, restBand_)) return;
+  thickness_ = thickness;
+  restBand_ = restBand;
+  emit dockMetricsChanged();
+}
+
+void Bridge::grabWindow(QObject* window, const QString& path) {
+  if (auto* quick = qobject_cast<QQuickWindow*>(window)) quick->grabWindow().save(path);
+}
+
+// ---- Menus ----------------------------------------------------------------------------
+
+void Bridge::popup(QMenu* menu, qreal x, qreal y) {
+  menu->winId();
+  menu->windowHandle()->setTransientParent(view_);
+  connect(menu, &QMenu::aboutToHide, this, [this] {
+    QTimer::singleShot(0, this, [this] {
+      menuOpen_ = false;
+      emit menuOpenChanged();
+    });
+  });
+  menuOpen_ = true;
+  emit menuOpenChanged();
+  menu->popup(view_->mapToGlobal(QPoint(qRound(x), qRound(y))));
+}
+
+void Bridge::showTaskMenu(qreal x, qreal y, const QVariantMap& info) { popup(buildTaskMenu(info), x, y); }
+void Bridge::showItemMenu(qreal x, qreal y, const QVariantMap& info) { popup(buildItemMenu(info), x, y); }
+void Bridge::showDockMenu(qreal x, qreal y, int insertIndex) { popup(buildDockMenu(insertIndex), x, y); }
+
+void Bridge::dumpMenu(const QString& kind, const QVariantMap& info, const QString& path) {
+  QMenu* menu = kind == "task" ? buildTaskMenu(info) : kind == "item" ? buildItemMenu(info)
+                                                                       : buildDockMenu(-1);
+  menu->ensurePolished();
+  menu->adjustSize();
+  menu->grab().save(path);
+  menu->deleteLater();
+}
+
+QMenu* Bridge::buildTaskMenu(const QVariantMap& info) {
+  const int row = info.value("row").toInt();
+  const QString id = desktopIdFromUrl(info.value("launcherUrl").toString());
+  const DesktopEntry entry = id.isEmpty() ? DesktopEntry{} : findDesktopEntry(id);
+  const QVariantList windows = info.value("windows").toList();
+
+  auto* menu = new QMenu;
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  menu->setToolTipsVisible(true);
+  menu->addSection(icons_->get("task:" + info.value("key").toString()), info.value("name").toString());
+
+  // The app's own actions (its jump list).
+  for (const auto& action : entry.actions) {
+    const QString exec = action.exec;
+    menu->addAction(QIcon::fromTheme(action.icon), action.name, this, [exec] { runExec(exec); });
+  }
+  if (!entry.actions.isEmpty()) menu->addSeparator();
+
+  // Its windows: pick one to bring it forward.
+  for (const auto& w : windows) {
+    const QVariantMap window = w.toMap();
+    QString title = window.value("title").toString();
+    if (title.size() > 60) title = title.left(57) + "…";
+    if (window.value("minimized").toBool()) title += "  (minimized)";
+    auto* a = menu->addAction(QIcon::fromTheme("window"), title, this, [this, row, window] {
+      emit taskMenuAction("activate", row, window.value("child").toInt());
+    });
+    if (window.value("active").toBool()) {
+      QFont bold = a->font();
+      bold.setBold(true);
+      a->setFont(bold);  // the window that has focus
+    }
+  }
+  if (!windows.isEmpty()) menu->addSeparator();
+
+  if (windows.isEmpty()) {
+    menu->addAction(QIcon::fromTheme("system-run"), "Open", this,
+                    [this, row] { emit taskMenuAction("activate", row, -1); });
+  } else if (info.value("canNewInstance").toBool()) {
+    menu->addAction(QIcon::fromTheme("window-new"), "New Window", this,
+                    [this, row] { emit taskMenuAction("newInstance", row, -1); });
+  }
+
+  if (!id.isEmpty()) {
+    addToggle(menu, "window-pin", "Keep in Dock", isPinned(id), [this, id](bool on) { setPinned(id, on); });
+  }
+  const QString iconKey = info.value("key").toString().section('#', 0, 0);
+  if (!iconKey.isEmpty() && !iconKey.startsWith("row")) {
+    menu->addAction(QIcon::fromTheme("preferences-desktop-icons"), "Change Icon…", this,
+                    [this, iconKey] { showSettings("Items:icon:" + iconKey); });
+    if (!customIcon(iconKey).isEmpty()) {
+      menu->addAction(QIcon::fromTheme("edit-undo"), "Use the App's Own Icon", this,
+                      [this, iconKey] { setCustomIcon(iconKey, QString()); });
+    }
+  }
+
+  if (!windows.isEmpty()) {
+    menu->addSeparator();
+    menu->addAction(QIcon::fromTheme("window-close"),
+                    windows.size() > 1 ? QString("Close %1 Windows").arg(windows.size()) : QString("Close"),
+                    this, [this, row] { emit taskMenuAction("close", row, -1); });
+  }
+
+  menu->addSeparator();
+  const int index = info.value("index", -1).toInt();
+  fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
+  return menu;
+}
+
+QMenu* Bridge::buildItemMenu(const QVariantMap& info) {
+  const QString type = info["type"].toString();
+  const QString id = info["id"].toString();
+  const int index = info["index"].toInt();
+  auto* menu = new QMenu;
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  auto* s = QuaySettings::self();
+  QString title = info["name"].toString();
+  QIcon icon = QIcon::fromTheme(info["icon"].toString());
+  if (type == "widget" && id == "trash") {
+    icon = QIcon::fromTheme(trash_->count() > 0 ? "user-trash-full" : "user-trash");
+  }
+  menu->addSection(icon, title);
+
+  if (type == "widget" && id == "calendar") {
+    const QString app = findCalendarApp();
+    if (!app.isEmpty()) {
+      const auto entry = findDesktopEntry(app);
+      menu->addAction(QIcon::fromTheme(entry.icon), "Open " + entry.name, this,
+                      [exec = entry.exec] { runExec(exec); });
+    }
+    menu->addAction(QIcon::fromTheme("view-calendar-month"), "Show This Month", this,
+                    [this, key = info["key"]] { command("show-popup", key); });
+    addToggle(menu, "view-calendar-week", "Week Numbers", s->calendarWeekNumbers(),
+              [](bool on) { QuaySettings::setCalendarWeekNumbers(on); });
+  } else if (type == "widget" && id == "weather") {
+    menu->addAction(QIcon::fromTheme("view-refresh"), "Refresh Now", this,
+                    [this] { command("weather-refresh"); });
+    const QString place = s->weatherPlace();
+    menu->addAction(QIcon::fromTheme("mark-location"),
+                    place.isEmpty() ? QString("Set Location…") : QString("Location: %1…").arg(place), this,
+                    [this] { showSettings("Widgets"); });
+    if (!place.isEmpty()) {
+      const double lat = s->weatherLatitude(), lon = s->weatherLongitude();
+      menu->addAction(QIcon::fromTheme("internet-web-browser"), "Open Forecast Map", this, [this, lat, lon] {
+        openUrl(QString("https://www.windy.com/?%1,%2,9").arg(lat, 0, 'f', 3).arg(lon, 0, 'f', 3));
+      });
+    }
+    QMenu* units = menu->addMenu(QIcon::fromTheme("measure"), "Units");
+    addChoices(units, {{"auto", "From My Locale"}, {"metric", "Metric (°C, km/h)"}, {"imperial", "Imperial (°F, mph)"}},
+               s->weatherUnits(), [](const QString& v) { QuaySettings::setWeatherUnits(v); });
+    QMenu* anim = menu->addMenu(QIcon::fromTheme("media-playback-start"), "Animation");
+    addChoices(anim, {{"always", "Always"}, {"hover", "While the Dock Is in Use"}, {"off", "Off"}},
+               s->weatherAnimation(), [](const QString& v) { QuaySettings::setWeatherAnimation(v); });
+    addToggle(menu, "temperature-normal", "Temperature on the Icon", s->weatherShowTemperature(),
+              [](bool on) { QuaySettings::setWeatherShowTemperature(on); });
+  } else if (type == "widget" && id == "trash") {
+    const int n = trash_->count();
+    menu->addAction(QIcon::fromTheme("document-open-folder"), "Open", this, [this] { openTrash(); });
+    auto* empty = menu->addAction(QIcon::fromTheme("trash-empty"), "Empty Trash…", this, [this] { emptyTrash(); });
+    empty->setEnabled(n > 0);
+    auto* count = menu->addAction(n == 0 ? QString("The Trash is empty") : n == 1 ? QString("1 item")
+                                                                                  : QString("%1 items").arg(n));
+    count->setEnabled(false);
+  } else if (type == "system") {
+    menu->addAction(icon, title.endsWith("…") ? title : title, this, [id] { runSystemAction(id); });
+  } else if (type == "folder") {
+    const QString url = info["url"].toString();
+    const QString path = id;
+    menu->addAction(QIcon::fromTheme("document-open-folder"), "Open", this, [this, url] { openUrl(url); });
+    menu->addAction(QIcon::fromTheme("utilities-terminal"), "Open in Terminal", this,
+                    [path] { QProcess::startDetached("konsole", {"--workdir", path}); });
+  }
+
+  if (type == "system" || type == "folder" || (type == "widget" && id == "trash")) {
+    const QString iconKey = info["key"].toString().section('#', 0, 0);
+    menu->addSeparator();
+    menu->addAction(QIcon::fromTheme("preferences-desktop-icons"), "Change Icon…", this,
+                    [this, iconKey] { showSettings("Items:icon:" + iconKey); });
+    if (!customIcon(iconKey).isEmpty()) {
+      menu->addAction(QIcon::fromTheme("edit-undo"), "Use the Usual Icon", this,
+                      [this, iconKey] { setCustomIcon(iconKey, QString()); });
+    }
+  }
+
+  if (index >= 0) {
+    menu->addSeparator();
+    const QString remove = type == "separator" ? "Remove Separator"
+                           : type == "space"   ? "Remove Blank Space"
+                                               : "Remove from Dock";
+    menu->addAction(QIcon::fromTheme("list-remove"), remove, this, [this, index] {
+      command("poof-item", index);  // the dock plays the poof, then removes it
+    });
+  }
+  menu->addSeparator();
+  fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
+  return menu;
+}
+
+QMenu* Bridge::buildDockMenu(int insertIndex) {
+  auto* menu = new QMenu;
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  menu->addSection(QIcon(":/quay/icons/quay.svg"), "Quay");
+  fillDockMenu(menu, insertIndex);
+  return menu;
+}
+
+void Bridge::addToDockMenu(QMenu* add, int insertIndex) {
+  add->addAction(QIcon::fromTheme("applications-all-symbolic", QIcon::fromTheme("list-add")),
+                 "Application…", this, [this] { showSettings("Items:add"); });
+  add->addSeparator();
+  add->addAction(QIcon::fromTheme("distribute-horizontal-gap", QIcon::fromTheme("format-separator")),
+                 "Separator", this, [this, insertIndex] { insertItem(insertIndex, "|"); });
+  add->addAction(QIcon::fromTheme("distribute-horizontal-equal", QIcon::fromTheme("list-add")),
+                 "Blank Space", this, [this, insertIndex] { insertItem(insertIndex, "space"); });
+  add->addSeparator();
+
+  struct Widget { QString raw, name, icon; };
+  for (const Widget& w : {Widget{"quay:calendar", "Calendar", "view-calendar"},
+                          Widget{"quay:weather", "Weather", "weather-few-clouds"},
+                          Widget{"quay:trash", "Trash", "user-trash"}}) {
+    const int at = indexOfRaw(w.raw);
+    addToggle(add, w.icon, w.name, at >= 0, [this, raw = w.raw](bool on) {
+      const int now = indexOfRaw(raw);
+      if (on && now < 0) insertItem(-1, raw);
+      if (!on && now >= 0) command("poof-item", now);
+    });
+  }
+  add->addSeparator();
+
+  QMenu* system = add->addMenu(QIcon::fromTheme("preferences-system"), "System");
+  for (const auto& a : systemActions()) {
+    const QString raw = "system:" + a.id;
+    addToggle(system, a.icon, a.name, indexOfRaw(raw) >= 0, [this, raw, insertIndex](bool on) {
+      const int now = indexOfRaw(raw);
+      if (on && now < 0) insertItem(insertIndex, raw);
+      if (!on && now >= 0) command("poof-item", now);
+    });
+  }
+
+  QMenu* places = add->addMenu(QIcon::fromTheme("folder"), "Places");
+  const QList<QPair<QString, QString>> folders = {
+      {QDir::homePath(), "Home"},
+      {QStandardPaths::writableLocation(QStandardPaths::DesktopLocation), "Desktop"},
+      {QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation), "Documents"},
+      {QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), "Downloads"},
+      {QStandardPaths::writableLocation(QStandardPaths::MusicLocation), "Music"},
+      {QStandardPaths::writableLocation(QStandardPaths::PicturesLocation), "Pictures"},
+      {QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), "Videos"},
+  };
+  for (const auto& [path, name] : folders) {
+    if (path.isEmpty() || !QFileInfo(path).isDir()) continue;
+    const QString raw = "folder:" + QDir::cleanPath(path);
+    addToggle(places, folderIcon(path), name, indexOfRaw(raw) >= 0, [this, raw, insertIndex](bool on) {
+      const int now = indexOfRaw(raw);
+      if (on && now < 0) insertItem(insertIndex, raw);
+      if (!on && now >= 0) command("poof-item", now);
+    });
+  }
+  places->addSeparator();
+  places->addAction(QIcon::fromTheme("folder-open"), "Other Folder…", this,
+                    [this, insertIndex] { chooseFolder(insertIndex); });
+}
+
+void Bridge::fillDockMenu(QMenu* menu, int insertIndex) {
+  auto* s = QuaySettings::self();
+  addToDockMenu(menu->addMenu(QIcon::fromTheme("list-add"), "Add to Dock"), insertIndex);
+  menu->addSeparator();
+
+  // Size: keeps the magnification ratio, so the zoom grows with the icons.
+  QMenu* size = menu->addMenu(QIcon::fromTheme("zoom-fit-best"), "Icon Size");
+  auto setSize = [](int v) {
+    const double ratio = double(QuaySettings::zoomSize()) / qMax(1, QuaySettings::iconSize());
+    QuaySettings::setIconSize(v);
+    QuaySettings::setZoomSize(qBound(16, int(std::lround(v * ratio)), 320));
+  };
+  addSlider(size, "Size", 16, 128, 2, s->iconSize(), [](int v) { return QString("%1 px").arg(v); }, setSize);
+  size->addSeparator();
+  addChoices(size, {{"32", "Small"}, {"48", "Medium"}, {"64", "Large"}, {"96", "Huge"}},
+             QString::number(s->iconSize()), [setSize](const QString& v) { setSize(v.toInt()); });
+
+  QMenu* zoom = menu->addMenu(QIcon::fromTheme("zoom-in"), "Magnification");
+  const int ratio = qRound(100.0 * s->zoomSize() / qMax(1, s->iconSize()));
+  auto setRatio = [](int percent) {
+    QuaySettings::setZoomSize(qBound(16, int(std::lround(QuaySettings::iconSize() * percent / 100.0)), 320));
+  };
+  addSlider(zoom, "Magnify", 100, 400, 5, ratio,
+            [](int v) { return v <= 100 ? QString("Off") : QString("%1×").arg(v / 100.0, 0, 'f', 2); }, setRatio);
+  addSlider(zoom, "Reach", 10, 80, 5, qRound(s->zoomReach() * 10),
+            [](int v) { return QString("%1 icons").arg(v / 10.0, 0, 'f', 1); },
+            [](int v) { QuaySettings::setZoomReach(v / 10.0); });
+  zoom->addSeparator();
+  const QString nearest = ratio <= 105 ? "100" : ratio < 175 ? "150" : ratio < 250 ? "200" : ratio < 350 ? "300" : "400";
+  addChoices(zoom, {{"100", "Off"}, {"150", "Subtle"}, {"200", "Classic"}, {"300", "Big"}, {"400", "Showboat"}},
+             nearest, [setRatio](const QString& v) { setRatio(v.toInt()); });
+  zoom->addSeparator();
+  zoom->addAction(QIcon::fromTheme("configure"), "Magnification Settings…", this,
+                  [this] { showSettings("Magnification"); });
+
+  QMenu* position = menu->addMenu(QIcon::fromTheme("transform-move"), "Position");
+  addChoices(position, {{"left", "Left"}, {"bottom", "Bottom"}, {"right", "Right"}}, s->edge(),
+             [](const QString& v) { QuaySettings::setEdge(v); });
+  position->addSeparator();
+  auto* clear = addToggle(position, "window", "Keep Windows Clear of the Dock", s->reserveSpace(),
+                          [](bool on) { QuaySettings::setReserveSpace(on); });
+  if (s->autoHide() != "off") {
+    clear->setEnabled(false);
+    clear->setToolTip("Not while the dock hides itself");
+  }
+
+  QMenu* hiding = menu->addMenu(QIcon::fromTheme("view-hidden"), "Hiding");
+  addChoices(hiding, {{"off", "Never Hide"}, {"always", "Always Hide"},
+                      {"dodge", "Hide When a Window Overlaps"},
+                      {"dodge-active", "Hide When the Focused Window Overlaps"}},
+             s->autoHide(), [](const QString& v) { QuaySettings::setAutoHide(v); });
+  hiding->addSeparator();
+  addSlider(hiding, "Show after", 0, 2000, 50, s->showDelayMs(), ms, [](int v) { QuaySettings::setShowDelayMs(v); });
+  addSlider(hiding, "Hide after", 0, 5000, 100, s->hideDelayMs(), ms, [](int v) { QuaySettings::setHideDelayMs(v); });
+  hiding->addSeparator();
+  addChoices(hiding, {{"slide", "Slide Away"}, {"fade", "Fade Away"}, {"slide-fade", "Slide and Fade"},
+                      {"ghost", "Fade to a Ghost"}, {"shrink", "Shrink Into the Edge"}},
+             s->hideStyle(), [](const QString& v) { QuaySettings::setHideStyle(v); });
+  if (s->hideStyle() == "ghost") {
+    addSlider(hiding, "Ghost", 0, 90, 5, qRound(s->ghostOpacity() * 100),
+              [](int v) { return QString("%1%").arg(v); }, [](int v) { QuaySettings::setGhostOpacity(v / 100.0); });
+  }
+
+  QMenu* style = menu->addMenu(QIcon::fromTheme("preferences-desktop-theme-global"), "Style");
+  QMenu* background = style->addMenu(QIcon::fromTheme("preferences-desktop-wallpaper"), "Background");
+  addChoices(background, {{"none", "None"}, {"glass", "Glass"}, {"frosted", "Frosted"}, {"shelf", "Glass Shelf"}},
+             s->background(), [](const QString& v) { QuaySettings::setBackground(v); });
+  QMenu* indicators = style->addMenu(QIcon::fromTheme("media-record"), "Running Indicators");
+  addChoices(indicators, {{"dot", "Dot"}, {"dots", "One Dot per Window"}, {"line", "Line"},
+                          {"glow", "Glow"}, {"none", "None"}},
+             s->indicatorStyle(), [](const QString& v) { QuaySettings::setIndicatorStyle(v); });
+  addToggle(style, "starred-symbolic", "Highlight the Focused App", s->activeIndicator(),
+            [](bool on) { QuaySettings::setActiveIndicator(on); });
+  addToggle(style, "object-flip-vertical", "Reflections", s->reflection(),
+            [](bool on) { QuaySettings::setReflection(on); });
+  addToggle(style, "label", "App Names", s->showTooltips(), [](bool on) { QuaySettings::setShowTooltips(on); });
+  style->addSeparator();
+  addSlider(style, "Resting opacity", 5, 100, 5, qRound(s->restOpacity() * 100),
+            [](int v) { return QString("%1%").arg(v); }, [](int v) { QuaySettings::setRestOpacity(v / 100.0); });
+
+  QMenu* presets = menu->addMenu(QIcon::fromTheme("games-config-theme", QIcon::fromTheme("bookmarks")), "Presets");
+  const QString current = presets_->current();
+  auto* group = new QActionGroup(presets);
+  bool userHeader = false;
+  for (const auto& v : presets_->list()) {
+    const QVariantMap p = v.toMap();
+    if (!p["builtin"].toBool() && !userHeader) {
+      presets->addSection("Yours");
+      userHeader = true;
+    }
+    auto* a = presets->addAction(p["name"].toString());
+    a->setToolTip(p["description"].toString());
+    a->setCheckable(true);
+    a->setChecked(p["id"] == current);
+    group->addAction(a);
+    connect(a, &QAction::triggered, this, [this, id = p["id"].toString()] { presets_->apply(id); });
+  }
+  presets->setToolTipsVisible(true);
+  presets->addSeparator();
+  presets->addAction(QIcon::fromTheme("document-save-as"), "Save Current Settings as a Preset…", this,
+                     [this] { askPresetName(); });
+  presets->addAction(QIcon::fromTheme("configure"), "Manage Presets…", this, [this] { showSettings("Presets"); });
+
+  menu->addSeparator();
+  addToggle(menu, s->lockIcons() ? "object-locked" : "object-unlocked", "Lock Icons", s->lockIcons(),
+            [](bool on) { QuaySettings::setLockIcons(on); });
+  menu->addSeparator();
+  menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
+  menu->addAction(QIcon::fromTheme("application-exit"), "Quit Quay", qApp, &QCoreApplication::quit);
+}
+
+void Bridge::askPresetName() {
+  auto* dialog = new QInputDialog;
+  dialog->setWindowTitle("Save Preset");
+  dialog->setWindowIcon(QIcon(":/quay/icons/quay.svg"));
+  dialog->setLabelText("Save the dock's current look and feel (and the Blur Out and Magic Lamp settings) as:");
+  dialog->setTextValue("My Preset");
+  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  connect(dialog, &QInputDialog::textValueSelected, this, [this](const QString& name) {
+    presets_->saveCurrent(name);
+  });
+  dialog->open();
+}
+
+void Bridge::chooseFolder(int insertIndex) {
+  auto* dialog = new QFileDialog(nullptr, "Add a Folder to the Dock", QDir::homePath());
+  dialog->setFileMode(QFileDialog::Directory);
+  dialog->setOption(QFileDialog::ShowDirsOnly);
+  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  connect(dialog, &QFileDialog::fileSelected, this, [this, insertIndex](const QString& dir) {
+    if (!dir.isEmpty()) insertItem(insertIndex, "folder:" + QDir::cleanPath(dir));
+  });
+  dialog->open();
+}
+
+// ---- Settings window ------------------------------------------------------------------
+
+void Bridge::closeSettings() {
+  if (settingsEngine_) {
+    for (auto* object : settingsEngine_->rootObjects()) {
+      if (auto* window = qobject_cast<QWindow*>(object)) window->close();
+    }
+  }
+}
+
+void Bridge::showSettings(const QString& page) {
+  // Dev builds start a fresh engine whenever the window was closed, so QML edits show up.
+  if (QUAY_DEV_BUILD && settingsEngine_) {
+    bool anyVisible = false;
+    for (auto* object : settingsEngine_->rootObjects()) {
+      if (auto* window = qobject_cast<QWindow*>(object)) anyVisible |= window->isVisible();
+    }
+    if (!anyVisible) {
+      settingsEngine_->deleteLater();
+      settingsEngine_ = nullptr;
+    }
+  }
+  if (!page.isEmpty()) {
+    QTimer::singleShot(settingsEngine_ ? 0 : 500, this, [this, page] {
+      if (!settingsEngine_) return;
+      for (auto* object : settingsEngine_->rootObjects()) {
+        QMetaObject::invokeMethod(object, "showPage", Q_ARG(QVariant, page));
+      }
+    });
+  }
+  if (!settingsEngine_) {
+    settingsEngine_ = new QQmlApplicationEngine(this);
+    // KDE's QML components call i18n(); this provides it.
+    settingsEngine_->rootContext()->setContextObject(new KLocalizedQmlContext(settingsEngine_));
+    auto* context = settingsEngine_->rootContext();
+    context->setContextProperty("settings", QuaySettings::self());
+    context->setContextProperty("kwin", kwin_);
+    context->setContextProperty("bridge", this);
+    context->setContextProperty("presets", presets_);
+    settingsEngine_->load(QUrl(QStringLiteral(QUAY_SETTINGS_QML_URL "/SettingsWindow.qml")));
+    return;
+  }
+  for (auto* object : settingsEngine_->rootObjects()) {
+    if (auto* window = qobject_cast<QWindow*>(object)) {
+      window->show();
+      window->raise();
+      window->requestActivate();
+    }
+  }
+}
+
+// ---- Badges ---------------------------------------------------------------------------
+
+void Bridge::onLauncherEntryUpdate(const QString& appUri, const QVariantMap& properties) {
+  QString key = appUri;
+  if (key.startsWith("application://")) key = key.mid(14);
+  key = key.toLower();
+  if (key.isEmpty()) return;
+  QVariantMap& entry = badges_[key];
+  static const QHash<QString, QString> names = {{"count", "count"},
+                                                {"count-visible", "countVisible"},
+                                                {"progress", "progress"},
+                                                {"progress-visible", "progressVisible"},
+                                                {"urgent", "urgent"}};
+  for (auto it = properties.begin(); it != properties.end(); ++it) {
+    if (names.contains(it.key())) entry[names[it.key()]] = it.value();
+  }
+  if (calledFromDBus()) {
+    const QString sender = message().service();
+    badgeOwners_[key] = sender;
+    if (!badgeSenders_.watchedServices().contains(sender)) badgeSenders_.addWatchedService(sender);
+  }
+  ++badgeRevision_;
+  emit badgesChanged();
+}

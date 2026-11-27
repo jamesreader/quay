@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "James Reader"
+            }
+        ],
+        "Category": "Window Open/Close Animation",
+        "Description": "Windows blur and fade away when they close, and sharpen into view when they open, like MyDockFinder",
+        "EnabledByDefault": false,
+        "Id": "blurout",
+        "License": "GPL",
+        "Name": "Blur Out",
+        "Version": "0.1"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript"
+}

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Quay's icon: a dock at a quay at dusk. A glass shelf holds a fisheye row of app tiles
+     (the magnified one carries an anchor), reflected in the harbour water.
+     Plain gradients only (no masks or filters), so every SVG renderer draws it the same. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="8" x2="0" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#131a42"/>
+      <stop offset="0.55" stop-color="#1d3a78"/>
+      <stop offset="1" stop-color="#2f86b8"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="168" x2="0" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f5d7e"/>
+      <stop offset="1" stop-color="#082c46"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="128" cy="160" r="118" gradientTransform="matrix(1 0 0 0.36 0 102.4)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6fe0ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#6fe0ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gloss" x1="0" y1="8" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shelf" x1="0" y1="150" x2="0" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="0" y1="134" x2="0" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff8a78"/><stop offset="1" stop-color="#e5405a"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="124" x2="0" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#f2921a"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="108" x2="0" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d3ebff"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="124" x2="0" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6ff0bd"/><stop offset="1" stop-color="#16b385"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="134" x2="0" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c3a8ff"/><stop offset="1" stop-color="#7652ee"/>
+    </linearGradient>
+    <linearGradient id="r-coral" x1="0" y1="170" x2="0" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e5405a" stop-opacity="0.42"/><stop offset="1" stop-color="#e5405a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="r-amber" x1="0" y1="170" x2="0" y2="190" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f2921a" stop-opacity="0.42"/><stop offset="1" stop-color="#f2921a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="r-ice" x1="0" y1="170" x2="0" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d3ebff" stop-opacity="0.46"/><stop offset="1" stop-color="#d3ebff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="r-mint" x1="0" y1="170" x2="0" y2="190" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#16b385" stop-opacity="0.42"/><stop offset="1" stop-color="#16b385" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="r-violet" x1="0" y1="170" x2="0" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7652ee" stop-opacity="0.42"/><stop offset="1" stop-color="#7652ee" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- tile: dusk sky, harbour water -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#sky)"/>
+  <path d="M8,168 H248 V194 A54,54 0 0 1 194,248 H62 A54,54 0 0 1 8,194 Z" fill="url(#water)"/>
+  <rect x="8" y="8" width="240" height="120" rx="54" fill="url(#gloss)"/>
+
+  <!-- a few early stars -->
+  <circle cx="58" cy="46" r="1.6" fill="#ffffff" opacity="0.65"/>
+  <circle cx="90" cy="30" r="1.1" fill="#ffffff" opacity="0.45"/>
+  <circle cx="150" cy="27" r="1.0" fill="#ffffff" opacity="0.4"/>
+  <circle cx="178" cy="54" r="1.3" fill="#ffffff" opacity="0.5"/>
+  <circle cx="206" cy="36" r="1.8" fill="#ffffff" opacity="0.7"/>
+  <circle cx="122" cy="62" r="0.9" fill="#ffffff" opacity="0.35"/>
+
+  <!-- harbour lights behind the dock -->
+  <ellipse cx="128" cy="160" rx="118" ry="42" fill="url(#glow)"/>
+
+  <!-- reflections in the water -->
+  <rect x="40" y="170" width="22" height="14" rx="5" fill="url(#r-coral)"/>
+  <rect x="67" y="170" width="32" height="20" rx="7" fill="url(#r-amber)"/>
+  <rect x="104" y="170" width="48" height="30" rx="11" fill="url(#r-ice)"/>
+  <rect x="157" y="170" width="32" height="20" rx="7" fill="url(#r-mint)"/>
+  <rect x="194" y="170" width="22" height="14" rx="5" fill="url(#r-violet)"/>
+
+  <!-- ripples -->
+  <g fill="none" stroke="#8ae6ff" stroke-linecap="round" stroke-width="1.8">
+    <path d="M44,210 q10,-4 20,0 t20,0 t20,0" opacity="0.30"/>
+    <path d="M132,214 q10,-4 20,0 t20,0 t20,0 t20,0" opacity="0.26"/>
+    <path d="M74,228 q9,-3.5 18,0 t18,0 t18,0 t18,0 t18,0" opacity="0.22"/>
+  </g>
+
+  <!-- the glass shelf -->
+  <path d="M47,150 H209 Q212,150 214,153 L222,165 Q223.5,168 220,168 H36 Q32.5,168 34,165 L42,153 Q44,150 47,150 Z" fill="url(#shelf)"/>
+  <path d="M47,150.6 H209" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M36,167.4 H220" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1"/>
+
+  <!-- the apps, magnified around the middle -->
+  <rect x="40" y="134" width="22" height="22" rx="6" fill="url(#coral)"/>
+  <rect x="67" y="124" width="32" height="32" rx="8.5" fill="url(#amber)"/>
+  <rect x="104" y="108" width="48" height="48" rx="12.5" fill="url(#ice)"/>
+  <rect x="157" y="124" width="32" height="32" rx="8.5" fill="url(#mint)"/>
+  <rect x="194" y="134" width="22" height="22" rx="6" fill="url(#violet)"/>
+  <!-- a little gloss on each -->
+  <g fill="#ffffff" opacity="0.22">
+    <rect x="42" y="136" width="18" height="7" rx="3.5"/>
+    <rect x="70" y="127" width="26" height="10" rx="5"/>
+    <rect x="161" y="127" width="24" height="10" rx="5"/>
+    <rect x="196" y="136" width="18" height="7" rx="3.5"/>
+  </g>
+
+  <!-- the anchor -->
+  <g fill="none" stroke="#0f7392" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="128" cy="118.6" r="3.4" stroke-width="2.4"/>
+    <path d="M128,122 V148.2" stroke-width="3"/>
+    <path d="M120.6,127 H135.4" stroke-width="2.6"/>
+    <path d="M114.8,137.8 Q117.6,148.6 128,149 Q138.4,148.6 141.2,137.8" stroke-width="3"/>
+  </g>
+  <g fill="#0f7392">
+    <path d="M111.6,140.8 L114.2,134.4 L118.6,139.6 Z"/>
+    <path d="M144.4,140.8 L141.8,134.4 L137.4,139.6 Z"/>
+  </g>
+
+  <!-- running indicators -->
+  <circle cx="83" cy="162" r="2.1" fill="#ffffff" opacity="0.92"/>
+  <circle cx="128" cy="162" r="2.1" fill="#ffffff" opacity="0.92"/>
+
+  <!-- edge -->
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="53.25" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5"/>
+</svg>

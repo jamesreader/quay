@@ -1,0 +1,19 @@
+{
+  "id": "quay", "order": 10, "name": "Quay",
+  "description": "The defaults: a smooth fisheye, a gentle resting fade and an unhurried bounce.",
+  "quay": {
+    "ZoomRatio": 2.0, "ZoomReach": 3.0,
+    "RestOpacity": 0.5, "FadeInMs": 150, "LingerMs": 1000, "FadeOutMs": 350, "TooltipFadeMs": 100,
+    "ZoomInMs": 280, "ZoomInCurve": "OutQuad", "ZoomOutMs": 460, "ZoomOutCurve": "InOutQuad",
+    "BounceHeight": 0.45, "BounceUpMs": 340, "BounceDownMs": 300, "LaunchBounces": 2,
+    "SlideInMs": 260, "SlideInCurve": "OutCubic", "SlideOutMs": 320, "SlideOutCurve": "InCubic", "HideStyle": "slide",
+    "Background": "none", "Reflection": false, "IndicatorStyle": "dot", "ActiveIndicator": false, "DotSize": 5,
+    "LabelStyle": "pill", "RearrangeMs": 240, "PopupDelayMs": 450
+  },
+  "kwin": {
+    "Effect-blurout": {"CloseDuration": 380, "OpenDuration": 320, "CloseBlurRadius": 28, "OpenBlurRadius": 28,
+                       "CloseScale": 1.04, "OpenScale": 1.04, "CloseCurve": "Linear", "OpenCurve": "Linear",
+                       "CloseFadeStart": 0.2, "OpenFadeStart": 0.2, "Glow": 0, "AnimateOpen": true},
+    "Effect-magiclamp": {"AnimationDuration": 250}
+  }
+}

@@ -1,0 +1,7 @@
+File=quaysettings.kcfg
+ClassName=QuaySettings
+Singleton=true
+Mutators=true
+GenerateProperties=true
+DefaultValueGetters=true
+Notifiers=true

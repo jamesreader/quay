@@ -1,0 +1,19 @@
+{
+  "id": "snappy", "order": 40, "name": "Snappy",
+  "description": "Everything fast: short zoom, one quick hop, no waiting to show or hide, brisk window effects.",
+  "quay": {
+    "ZoomRatio": 1.8, "ZoomReach": 2.5,
+    "RestOpacity": 0.75, "FadeInMs": 60, "LingerMs": 300, "FadeOutMs": 150, "TooltipFadeMs": 60,
+    "ZoomInMs": 110, "ZoomInCurve": "OutCubic", "ZoomOutMs": 170, "ZoomOutCurve": "OutQuad",
+    "BounceHeight": 0.35, "BounceUpMs": 200, "BounceDownMs": 180, "LaunchBounces": 1,
+    "ShowDelayMs": 0, "HideDelayMs": 250,
+    "SlideInMs": 140, "SlideInCurve": "OutCubic", "SlideOutMs": 160, "SlideOutCurve": "InCubic",
+    "RearrangeMs": 140, "PopupDelayMs": 250
+  },
+  "kwin": {
+    "Effect-blurout": {"CloseDuration": 200, "OpenDuration": 170, "CloseBlurRadius": 18, "OpenBlurRadius": 14,
+                       "CloseScale": 1.02, "OpenScale": 1.02, "CloseCurve": "OutQuad", "OpenCurve": "OutQuad",
+                       "CloseFadeStart": 0.15, "OpenFadeStart": 0.15, "Glow": 0, "AnimateOpen": true},
+    "Effect-magiclamp": {"AnimationDuration": 200}
+  }
+}
