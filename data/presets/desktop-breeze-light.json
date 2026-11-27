@@ -1,0 +1,4 @@
+{ "id": "desktop-breeze-light", "order": 210, "name": "Breeze Light",
+  "description": "KDE's light look: light colours, Breeze icons, Breeze window frames.",
+  "desktop": { "ColorScheme": "BreezeLight", "IconTheme": "breeze", "CursorTheme": "breeze_cursors",
+               "PlasmaTheme": "default", "Decoration": "org.kde.breeze/Breeze" } }

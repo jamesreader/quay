@@ -1,0 +1,4 @@
+{ "id": "desktop-breeze-dark", "order": 200, "name": "Breeze Dark",
+  "description": "KDE's dark look: dark colours, Breeze Dark icons, Breeze window frames.",
+  "desktop": { "ColorScheme": "BreezeDark", "IconTheme": "breeze-dark", "CursorTheme": "breeze_cursors",
+               "PlasmaTheme": "default", "Decoration": "org.kde.breeze/Breeze" } }

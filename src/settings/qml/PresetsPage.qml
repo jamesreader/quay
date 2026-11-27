@@ -14,6 +14,11 @@ FormCard.FormCardPage {
         target: presets
         function onChanged() { page.all = presets.list(); }
     }
+    Connections {  // any setting changed: re-check which presets are in use
+        target: bridge
+        function onPresetsChanged() { page.all = presets.list(); }
+    }
+    function isDesktop(p) { return p.domains.length === 1 && p.domains[0] === "Desktop"; }
 
     function save() {
         const name = nameField.text.trim();
@@ -28,7 +33,7 @@ FormCard.FormCardPage {
     component PresetRow: FormCard.AbstractFormDelegate {
         id: row
         required property var preset
-        readonly property bool isCurrent: page.current === preset.id
+        readonly property bool isCurrent: preset.current
         onClicked: presets.apply(preset.id)
         contentItem: RowLayout {
             spacing: Kirigami.Units.largeSpacing
@@ -80,7 +85,7 @@ FormCard.FormCardPage {
     FormCard.FormHeader { title: "Built in" }
     FormCard.FormCard {
         Repeater {
-            model: page.all.filter(p => p.builtin)
+            model: page.all.filter(p => p.builtin && !page.isDesktop(p))
             delegate: PresetRow {
                 required property var modelData
                 preset: modelData
@@ -91,7 +96,7 @@ FormCard.FormCardPage {
     FormCard.FormHeader { title: "Yours" }
     FormCard.FormCard {
         Repeater {
-            model: page.all.filter(p => !p.builtin)
+            model: page.all.filter(p => !p.builtin && !page.isDesktop(p))
             delegate: PresetRow {
                 required property var modelData
                 preset: modelData
@@ -117,11 +122,21 @@ FormCard.FormCardPage {
         }
     }
 
-    FormCard.FormHeader { title: "Coming next" }
+    FormCard.FormHeader { title: "Desktop looks" }
     FormCard.FormCard {
         FormCard.FormTextDelegate {
-            text: "Whole-desktop styles: one click to make everything look like macOS or Windows, switching KDE's global theme, colours, icons, cursors and window decorations along with the dock."
+            text: "These change the whole desktop through KDE's own settings: colours, icons, cursors, Plasma style, window frames and where the title-bar buttons sit. Each one only changes what it lists, so you can mix them."
             textItem.wrapMode: Text.Wrap
+        }
+        Repeater {
+            model: page.all.filter(p => page.isDesktop(p))
+            delegate: PresetRow {
+                required property var modelData
+                preset: modelData
+            }
+        }
+        FormCard.FormSectionText {
+            text: "Saving a preset above also saves your current desktop look with it. Full macOS and Windows looks need their themes installed first (WhiteSur, Fluent): ask Claude to set them up."
         }
     }
 }

@@ -1,0 +1,3 @@
+{ "id": "desktop-mac-buttons", "order": 220, "name": "Mac Window Buttons",
+  "description": "Close, minimize and maximize on the left of every title bar, like macOS.",
+  "desktop": { "ButtonsOnLeft": "XIA", "ButtonsOnRight": "" } }

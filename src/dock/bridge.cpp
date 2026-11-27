@@ -921,6 +921,7 @@ void Bridge::fillDockMenu(QMenu* menu, int insertIndex) {
   bool userHeader = false;
   for (const auto& v : presets_->list()) {
     const QVariantMap p = v.toMap();
+    if (p["domains"].toStringList() == QStringList{"Desktop"}) continue;  // desktop looks live in Settings
     if (!p["builtin"].toBool() && !userHeader) {
       presets->addSection("Yours");
       userHeader = true;
@@ -928,7 +929,7 @@ void Bridge::fillDockMenu(QMenu* menu, int insertIndex) {
     auto* a = presets->addAction(p["name"].toString());
     a->setToolTip(p["description"].toString());
     a->setCheckable(true);
-    a->setChecked(p["id"] == current);
+    a->setChecked(p["current"].toBool());
     group->addAction(a);
     connect(a, &QAction::triggered, this, [this, id = p["id"].toString()] { presets_->apply(id); });
   }

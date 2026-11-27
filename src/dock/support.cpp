@@ -24,6 +24,8 @@
 #include <QTextStream>
 #include <QUrl>
 
+#include <KConfig>
+#include <KConfigGroup>
 #include <KConfigSkeleton>
 
 #include <algorithm>
@@ -532,6 +534,72 @@ QString effectIdForGroup(const QString& group) {
 
 }  // namespace
 
+// Domain "desktop": how the whole desktop looks, through KDE's own settings and tools.
+//   ColorScheme, IconTheme, CursorTheme, PlasmaTheme: names as KDE lists them
+//   Decoration: "library/theme" (e.g. "org.kde.breeze/Breeze")
+//   ButtonsOnLeft, ButtonsOnRight: KWin's title-bar button codes (X close, I minimize,
+//   A maximize, M menu, S all desktops, F keep above, H help)
+namespace {
+struct DesktopKey {
+  const char* name;
+  const char* file;
+  const char* group;
+  const char* key;
+  const char* fallback;
+};
+const QList<DesktopKey>& desktopKeys() {
+  static const QList<DesktopKey> keys = {
+      {"ColorScheme", "kdeglobals", "General", "ColorScheme", "BreezeLight"},
+      {"IconTheme", "kdeglobals", "Icons", "Theme", "breeze"},
+      {"CursorTheme", "kcminputrc", "Mouse", "cursorTheme", "breeze_cursors"},
+      {"PlasmaTheme", "plasmarc", "Theme", "name", "default"},
+      {"ButtonsOnLeft", "kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft", "MS"},
+      {"ButtonsOnRight", "kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", "HIAX"},
+  };
+  return keys;
+}
+QString desktopValue(const DesktopKey& k) {
+  KConfig config(k.file, KConfig::NoGlobals);
+  return config.group(QString(k.group)).readEntry(k.key, QString(k.fallback));
+}
+QString decorationValue() {
+  KConfig config("kwinrc", KConfig::NoGlobals);
+  const KConfigGroup g = config.group(QStringLiteral("org.kde.kdecoration2"));
+  return g.readEntry("library", QString("org.kde.breeze")) + '/' + g.readEntry("theme", QString("Breeze"));
+}
+void applyDesktop(const QJsonObject& o) {
+  bool kwin = false;
+  for (auto it = o.begin(); it != o.end(); ++it) {
+    const QString value = it.value().toString();
+    if (it.key() == "ColorScheme") {
+      QProcess::startDetached("plasma-apply-colorscheme", {value});
+    } else if (it.key() == "IconTheme") {
+      QProcess::startDetached("/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons", {value});
+    } else if (it.key() == "CursorTheme") {
+      QProcess::startDetached("plasma-apply-cursortheme", {value});
+    } else if (it.key() == "PlasmaTheme") {
+      QProcess::startDetached("plasma-apply-desktoptheme", {value});
+    } else if (it.key() == "Decoration") {
+      KConfig config("kwinrc", KConfig::NoGlobals);
+      KConfigGroup g = config.group(QStringLiteral("org.kde.kdecoration2"));
+      g.writeEntry("library", value.section('/', 0, 0));
+      g.writeEntry("theme", value.section('/', 1));
+      config.sync();
+      kwin = true;
+    } else if (it.key() == "ButtonsOnLeft" || it.key() == "ButtonsOnRight") {
+      KConfig config("kwinrc", KConfig::NoGlobals);
+      config.group(QStringLiteral("org.kde.kdecoration2")).writeEntry(it.key(), value);
+      config.sync();
+      kwin = true;
+    }
+  }
+  if (kwin) {
+    QDBusConnection::sessionBus().asyncCall(
+        QDBusMessage::createMethodCall("org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure"));
+  }
+}
+}  // namespace
+
 Presets::Presets(KWinEffects* kwin, QObject* parent) : QObject(parent), kwin_(kwin) {
   // Domain "quay": the dock's own feel and look.
   registerDomain({
@@ -570,6 +638,32 @@ Presets::Presets(KWinEffects* kwin, QObject* parent) : QObject(parent), kwin_(kw
           }
           const QVariant current = s->property(qPrintable(propertyName(it.key())));
           if (current.isValid() && !sameValue(current, it.value())) return false;
+        }
+        return true;
+      },
+  });
+
+  // Domain "desktop": colours, icons, cursors, Plasma style, window decoration and buttons.
+  registerDomain({
+      "desktop", "Desktop",
+      [] {
+        QJsonObject o;
+        for (const auto& k : desktopKeys()) o[k.name] = desktopValue(k);
+        o["Decoration"] = decorationValue();
+        return o;
+      },
+      [](const QJsonObject& o) { applyDesktop(o); },
+      [](const QJsonObject& o) {
+        for (auto it = o.begin(); it != o.end(); ++it) {
+          QString current;
+          if (it.key() == "Decoration") {
+            current = decorationValue();
+          } else {
+            for (const auto& k : desktopKeys()) {
+              if (it.key() == k.name) current = desktopValue(k);
+            }
+          }
+          if (current != it.value().toString()) return false;
         }
         return true;
       },
@@ -625,6 +719,7 @@ Presets::Presets(KWinEffects* kwin, QObject* parent) : QObject(parent), kwin_(kw
   });
 }
 
+
 void Presets::registerDomain(const Domain& domain) { domains_ << domain; }
 
 QString Presets::userFolder() const {
@@ -669,7 +764,12 @@ QVariantList Presets::list() const {
     for (const auto& d : domains_) {
       if (o.contains(d.name)) domains << d.label;
     }
+    bool current = true;
+    for (const auto& d : domains_) {
+      if (o.contains(d.name) && !d.matches(o[d.name].toObject())) current = false;
+    }
     out << QVariantMap{{"id", o["id"].toString()},
+                       {"current", current},
                        {"name", o["name"].toString()},
                        {"description", o["description"].toString()},
                        {"icon", o["icon"].toString()},
@@ -716,6 +816,7 @@ bool Presets::remove(const QString& id) {
 
 QString Presets::current() const {
   for (const auto& o : all()) {
+    if (o.keys().contains("desktop") && !o.contains("quay") && !o.contains("kwin")) continue;  // desktop looks
     bool all = true;
     bool any = false;
     for (const auto& d : domains_) {
