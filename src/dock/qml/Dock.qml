@@ -564,6 +564,8 @@ Item {
     function command(name, arg) {
         if (name === "reveal")
             reveal(2500);
+        else if (name === "launchpad")
+            launchpad.toggle();
         else if (name === "weather-refresh")
             weatherData.refresh();
         else if (name === "show-popup")
@@ -1398,6 +1400,10 @@ Item {
     HotCorner { where: "top right"; action: bridge.devBuild ? "none" : settings.cornerTopRight }
     HotCorner { where: "bottom left"; action: bridge.devBuild ? "none" : settings.cornerBottomLeft }
     HotCorner { where: "bottom right"; action: bridge.devBuild ? "none" : settings.cornerBottomRight }
+
+    Launchpad {
+        id: launchpad
+    }
 
     FxOverlay {
         id: fx

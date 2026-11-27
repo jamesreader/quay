@@ -362,7 +362,9 @@ void Bridge::setPinned(const QString& id, bool pinned) {
 void Bridge::activateItem(const QVariantMap& item) {
   const QString type = item["type"].toString();
   const QString id = item["id"].toString();
-  if (type == "system") {
+  if (type == "system" && id == "launchpad") {
+    command("launchpad");
+  } else if (type == "system") {
     runSystemAction(id);
   } else if (type == "folder") {
     openUrl(item["url"].toString());
@@ -477,6 +479,23 @@ void Bridge::setupLayerWindow(QObject* window, const QString& scope, const QStri
   l->setKeyboardInteractivity(keyboard ? LayerShellQt::Window::KeyboardInteractivityOnDemand
                                        : LayerShellQt::Window::KeyboardInteractivityNone);
   l->setActivateOnShow(false);
+}
+
+void Bridge::setLayerKeyboard(QObject* window, const QString& mode) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win) return;
+  auto* l = LayerShellQt::Window::get(win);
+  l->setKeyboardInteractivity(mode == "exclusive"  ? LayerShellQt::Window::KeyboardInteractivityExclusive
+                              : mode == "ondemand" ? LayerShellQt::Window::KeyboardInteractivityOnDemand
+                                                   : LayerShellQt::Window::KeyboardInteractivityNone);
+  l->setActivateOnShow(mode != "none");
+  // Keyboard-taking overlays (Launchpad) open on the screen you're working on.
+  if (mode != "none") l->setWantsToBeOnActiveScreen(true);
+}
+
+void Bridge::launchApp(const QString& desktopId) {
+  const auto entry = findDesktopEntry(desktopId);
+  if (entry.isValid()) runExec(entry.exec);
 }
 
 void Bridge::placeLayerWindow(QObject* window, const QString& anchors, int left, int top, int right,

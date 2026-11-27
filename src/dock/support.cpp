@@ -195,6 +195,7 @@ QString folderName(const QString& path) {
 
 const QList<SystemAction>& systemActions() {
   static const QList<SystemAction> actions = {
+      {"launchpad", "Launchpad", "view-app-grid-symbolic"},
       {"showdesktop", "Show Desktop", "user-desktop"},
       {"overview", "Overview", "view-app-grid-symbolic"},
       {"windows", "Present Windows", "preferences-system-windows-effect-presentwindows"},
@@ -230,7 +231,9 @@ void kwinShortcut(const QString& name) {
 }  // namespace
 
 void runSystemAction(const QString& id) {
-  if (id == "showdesktop") {
+  if (id == "launchpad") {
+    callSession(QUAY_DEV_BUILD ? "org.kde.Quay.Dev" : "org.kde.Quay", "/Quay", "org.kde.Quay", "ToggleLaunchpad");
+  } else if (id == "showdesktop") {
     kwinShortcut("Show Desktop");
   } else if (id == "overview") {
     kwinShortcut("Overview");

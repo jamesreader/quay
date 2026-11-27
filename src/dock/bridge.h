@@ -140,6 +140,10 @@ class Bridge : public QObject, protected QDBusContext {
   //   layer: "overlay", "top", "bottom" or "background"
   Q_INVOKABLE void setupLayerWindow(QObject* window, const QString& scope, const QString& layer,
                                     bool keyboard);
+  // "none", "ondemand" or "exclusive" (takes the keyboard while shown, like Launchpad).
+  Q_INVOKABLE void setLayerKeyboard(QObject* window, const QString& mode);
+  // Starts an app from its desktop id.
+  Q_INVOKABLE void launchApp(const QString& desktopId);
   // anchors: any of "top bottom left right"; margins in px; exclusive zone (-1 = ignore panels).
   Q_INVOKABLE void placeLayerWindow(QObject* window, const QString& anchors, int left, int top,
                                     int right, int bottom, int exclusive);

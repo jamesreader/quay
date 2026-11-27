@@ -127,6 +127,8 @@ class DBusApi : public QObject {
   Q_SCRIPTABLE void CloseSettings() { bridge_->closeSettings(); }
   // Shows the dock if it's hidden, for a moment.
   Q_SCRIPTABLE void Reveal() { bridge_->command("reveal"); }
+  // Opens or closes Launchpad (bind the Meta key to this).
+  Q_SCRIPTABLE void ToggleLaunchpad() { bridge_->command("launchpad"); }
   // Switches hiding between off and always (like ⌥⌘D on a Mac).
   Q_SCRIPTABLE void ToggleHiding() {
     QuaySettings::setAutoHide(QuaySettings::autoHide() == "off" ? "always" : "off");

@@ -59,7 +59,7 @@ Principles the user has set:
 - **Live window previews** on hover: DONE 27 Nov (WindowPreviews.qml; PipeWire via ScreencastingRequest). (PipeWire via `org.kde.taskmanager` ScreencastingRequest
   + `org.kde.pipewire` PipeWireSourceItem; the grant is already in quay-dev.desktop). MDF
   used 416 px with title, close button and Aero Peek.
-- Launchpad: a full-screen app grid with search, as a dock item.
+- Launchpad: DONE (`Launchpad.qml`; `system:launchpad` item, Meta key, `ToggleLaunchpad` on D-Bus).
 - Folder stacks: a fan or grid of a folder's newest files on hover.
 - System Settings page (KCM) wrapping the same QML pages.
 - Multiple screens; surviving monitor changes (1080p now, 4K later).
