@@ -992,13 +992,34 @@ Item {
             pointer = along - s0;
             if (!hovering)
                 enter();
-            const ins = computeInsert(pointer);
-            if (ins !== gapIndex) {
-                gapIndex = ins;
-                Qt.callLater(rebuildSlots);
+            // Over the middle of a drawer: drop the app into it (no gap).
+            const over = drawerUnder(pointer);
+            const appLike = dragSlot.kind === "task" && dragAppId(dragSlot) !== "";
+            extTargetKey = over && appLike ? over.key : "";
+            if (extTargetKey === "") {
+                const ins = computeInsert(pointer);
+                if (ins !== gapIndex) {
+                    gapIndex = ins;
+                    Qt.callLater(rebuildSlots);
+                }
             }
         }
         dragOutside = outside;
+    }
+
+    // The drawer whose middle (inner 70%) is under this rest position, if any.
+    function drawerUnder(p) {
+        for (const s of slotList) {
+            if (s.kind !== "drawer")
+                continue;
+            const sh = shown[s.key];
+            if (sh && p >= sh.start + sh.size * 0.15 && p <= sh.start + sh.size * 0.85)
+                return s;
+        }
+        return null;
+    }
+    function dragAppId(s) {
+        return bridge.desktopIdForUrl(String(role(s.row, TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon) || ""));
     }
 
     function endDrag(mx, my) {
@@ -1006,7 +1027,15 @@ Item {
         const p = toScreen(mx, my);
         fx.ghostShown = false;
         let landing = null;
-        if (dragOutside) {
+        const into = !dragOutside && extTargetKey !== "" ? slotByKey(extTargetKey) : null;
+        extTargetKey = "";
+        if (into) {
+            // Into a drawer: it moves off the dock if it was pinned.
+            bridge.addToDrawer(into.item.id, dragAppId(s));
+            if (s.index >= 0)
+                bridge.removeItem(s.index);
+            hop(into.key);
+        } else if (dragOutside) {
             if (s.kind !== "task" || s.pinned) {
                 fx.poofAt(p.x, p.y, Math.max(56, baseSize * 1.7));
                 if (s.index >= 0)
@@ -1080,6 +1109,15 @@ Item {
     function extMove(x, y) {
         track(x, y);
         const pinning = extUrls.some(isAppUrl);
+        const drawer = pinning ? drawerUnder(pointer) : null;
+        if (drawer) {
+            extTargetKey = drawer.key;
+            if (gapIndex >= 0) {
+                gapIndex = -1;
+                Qt.callLater(rebuildSlots);
+            }
+            return;
+        }
         if (pinning) {
             extTargetKey = "";
             const ins = computeInsert(pointer);
@@ -1096,7 +1134,14 @@ Item {
     }
     function extDrop(drop) {
         const urls = drop.urls;
-        if (urls.some(isAppUrl) && gapIndex >= 0) {
+        const target = slotByKey(extTargetKey);
+        if (target && target.kind === "drawer") {
+            for (const u of urls) {
+                if (isAppUrl(u))
+                    bridge.addToDrawer(target.item.id, bridge.desktopIdForUrl(u.toString()));
+            }
+            hop(target.key);
+        } else if (urls.some(isAppUrl) && gapIndex >= 0) {
             let at = configIndexForInsert(gapIndex);
             for (const u of urls) {
                 if (isAppUrl(u))
