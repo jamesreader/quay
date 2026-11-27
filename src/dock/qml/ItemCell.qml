@@ -102,9 +102,20 @@ Item {
                 frozen: cell.dock.hideT > 0.98
             }
         }
+        // Quay's own drawn icons for system actions and the trash (unless you picked one).
+        readonly property bool drawn: cell.customIcon === "" && (cell.kind === "system" || (cell.isWidget && cell.itemId === "trash"))
+        Loader {
+            anchors.fill: parent
+            active: face.drawn
+            sourceComponent: SystemTile {
+                kind: cell.kind === "system" ? cell.itemId : "trash"
+                full: bridge.trashCount > 0
+                hovered: cell.dock.hovering
+            }
+        }
         Image {
             anchors.fill: parent
-            visible: !(cell.isWidget && (cell.itemId === "calendar" || cell.itemId === "weather"))
+            visible: !face.drawn && !(cell.isWidget && (cell.itemId === "calendar" || cell.itemId === "weather"))
             source: visible ? cell.iconSource : ""
             sourceSize: Qt.size(cell.dock.maxSize * cell.dock.dpr, cell.dock.maxSize * cell.dock.dpr)
             fillMode: Image.PreserveAspectFit
