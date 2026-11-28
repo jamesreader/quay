@@ -192,7 +192,8 @@ Window {
             readonly property int cellW: Math.round(iconSize * 1.5 + 42)
             readonly property int cellH: iconSize + 68
             readonly property int columns: Math.max(3, Math.min(14, Math.floor((parent.width * 0.86) / cellW)))
-            width: columns * cellW
+            // A single short row (a few search results) shrinks to fit, so it sits centred.
+            width: Math.min(columns, Math.max(1, pad.apps.length)) * cellW
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: search.bottom
             anchors.topMargin: 36

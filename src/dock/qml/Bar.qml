@@ -15,7 +15,8 @@ Item {
     readonly property real barHeight: settings.barHeight
     readonly property string hideMode: settings.barAutoHide
     // Where popups hang from, below the panels that reserve space at the top.
-    readonly property real popupTop: hideMode === "off" || settings.barReserveSpace ? 0 : barHeight
+    readonly property bool reservesSpace: hideMode === "off" || (hideMode !== "dodge" && settings.barReserveSpace)
+    readonly property real popupTop: reservesSpace ? 0 : barHeight
 
     // ---- the focused app ----
     TaskManager.ActivityInfo { id: activityInfo }
@@ -141,9 +142,9 @@ Item {
     property bool revealHold: false
     readonly property bool hovered: hover.hovered
     readonly property bool holdOpen: hovered || revealHold || bridge.menuOpen || globalMenu.menuOpen || calendarPopup.shown || weatherPopup.shown || ccPopup.shown
-    // With the desktop kept clear, maximized windows stop below the bar: only full screen hides it.
+    // "dodge" never reserves space, so maximized windows reach the top and the bar hides for them.
     readonly property bool wantHidden: hideMode === "always"
-        || (hideMode === "dodge" && !bridge.showingDesktop && (settings.barReserveSpace ? activeFull : activeFills))
+        || (hideMode === "dodge" && !bridge.showingDesktop && activeFills)
     readonly property bool shouldHide: wantHidden && !holdOpen
     onShouldHideChanged: {
         if (shouldHide)

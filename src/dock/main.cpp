@@ -372,7 +372,9 @@ int main(int argc, char** argv) {
     l->setAnchors({LayerShellQt::Window::AnchorTop, LayerShellQt::Window::AnchorLeft,
                    LayerShellQt::Window::AnchorRight});
     l->setDesiredSize(QSize(0, h));
-    l->setExclusiveZone(QuaySettings::barAutoHide() == "off" || QuaySettings::barReserveSpace() ? h : 0);
+    // Space is kept clear unless the bar hides for maximized windows: those then take the full height.
+    const QString hide = QuaySettings::barAutoHide();
+    l->setExclusiveZone(hide == "off" || (hide != "dodge" && QuaySettings::barReserveSpace()) ? h : 0);
     QScreen* screen = barView->screen() ? barView->screen() : QGuiApplication::primaryScreen();
     barView->resize(screen->size().width(), h);
   };
