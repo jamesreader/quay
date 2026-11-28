@@ -5,7 +5,7 @@ UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_ABSBIT, UI_DEV_CREATE, UI_DEV_DESTROY = 0x40
 W, H = float(sys.argv[1]), float(sys.argv[2]); M = 65535
 fd = os.open("/dev/uinput", os.O_WRONLY | os.O_NONBLOCK)
 for ev in (1, 3): fcntl.ioctl(fd, UI_SET_EVBIT, ev)
-for k in (0x110, 0x111, 1, 125): fcntl.ioctl(fd, UI_SET_KEYBIT, k)
+for k in (0x110, 0x111, *range(1, 128)): fcntl.ioctl(fd, UI_SET_KEYBIT, k)  # buttons + the main keyboard
 for a in (0, 1): fcntl.ioctl(fd, UI_SET_ABSBIT, a)
 mx = [0] * 64; mx[0] = M; mx[1] = M
 os.write(fd, struct.pack("80sHHHHI", b"quay-test-pointer", 3, 1, 1, 1, 0) + struct.pack("64i", *mx) + struct.pack("64i", *([0] * 64)) * 3)

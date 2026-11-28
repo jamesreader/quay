@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Controls as Controls
 
-// Launchpad: every app in a full-screen grid over a frosted desktop. Type to search; Enter
-// opens the first match; Esc, a click on empty space or the Meta key closes it.
+// Launchpad: every app in a full-screen grid over a frosted desktop. Type to search; the arrow
+// keys move a selection (Page Up/Down a screenful); Enter opens the selected app, or the first
+// match; Esc, a click on empty space or the Meta key closes it.
 Window {
     id: pad
 
@@ -38,6 +39,7 @@ Window {
     function show() {
         catalog = bridge.appCatalog();
         search.text = "";
+        keyNav = false;
         open = true;
         if (dockWindow && dockWindow.screen) {
             bridge.setLayerScreenLike(pad, dockWindow);
@@ -51,6 +53,10 @@ Window {
         openAnim.restart();
         search.forceActiveFocus();
     }
+    function launchSelected() {
+        if (apps.length > 0)
+            launch(apps[Math.max(0, Math.min(grid.currentIndex, apps.length - 1))]);
+    }
     function close() {
         if (!open)
             return;
@@ -60,6 +66,43 @@ Window {
     function launch(app) {
         bridge.launchApp(app.id);
         close();
+    }
+
+    // Keyboard selection. Focus stays in the search field so typing always searches; the
+    // arrows move grid.currentIndex. The selection shows once an arrow is pressed, or while
+    // searching (a new search selects the first match).
+    property bool keyNav: false
+    readonly property bool showSelection: keyNav || search.text.trim() !== ""
+    function navigate(key) {
+        const n = apps.length, cols = grid.columns;
+        if (n === 0)
+            return false;
+        let i = Math.max(0, Math.min(grid.currentIndex, n - 1));
+        if (!showSelection) {           // the first press just shows where you are
+            keyNav = true;
+            grid.currentIndex = i;
+            return true;
+        }
+        const rows = Math.max(1, Math.floor(grid.height / grid.cellH));
+        const lastRow = Math.floor((n - 1) / cols);
+        if (key === Qt.Key_Left)
+            i = Math.max(0, i - 1);
+        else if (key === Qt.Key_Right)
+            i = Math.min(n - 1, i + 1);
+        else if (key === Qt.Key_Up)
+            i = i - cols >= 0 ? i - cols : i;
+        else if (key === Qt.Key_Down)
+            i = i + cols < n ? i + cols : (Math.floor(i / cols) < lastRow ? n - 1 : i);
+        else if (key === Qt.Key_PageUp)
+            i = Math.max(i % cols, i - cols * rows);
+        else if (key === Qt.Key_PageDown)
+            i = Math.min(n - 1, i + cols * rows);
+        else
+            return false;
+        keyNav = true;
+        grid.currentIndex = i;
+        grid.positionViewAtIndex(i, GridView.Contain);
+        return true;
     }
 
     // Drag an app out: Launchpad turns see-through so the dock shows, and dropping it near
@@ -130,8 +173,14 @@ Window {
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: 16
             Keys.onEscapePressed: pad.close()
-            Keys.onReturnPressed: if (pad.apps.length > 0) pad.launch(pad.apps[0])
-            Keys.onDownPressed: grid.forceActiveFocus()
+            Keys.onReturnPressed: pad.launchSelected()
+            Keys.onEnterPressed: pad.launchSelected()
+            Keys.onPressed: (e) => {
+                if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                    return;
+                if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown].indexOf(e.key) >= 0)
+                    e.accepted = pad.navigate(e.key);
+            }
         }
 
         GridView {
@@ -153,10 +202,14 @@ Window {
             cellHeight: cellH
             clip: true
             model: pad.apps
-            keyNavigationWraps: true
-            Keys.onReturnPressed: if (currentIndex >= 0) pad.launch(pad.apps[currentIndex])
-            Keys.onEscapePressed: pad.close()
-            highlight: Rectangle { radius: 18; color: Qt.rgba(1, 1, 1, 0.14) }
+            keyNavigationEnabled: false     // the search field keeps focus and drives the selection
+            highlight: Rectangle {
+                visible: pad.showSelection
+                radius: 18
+                color: Qt.rgba(1, 1, 1, 0.16)
+                border.color: Qt.rgba(1, 1, 1, 0.28)
+                border.width: 1
+            }
             highlightMoveDuration: 80
 
             delegate: Item {
