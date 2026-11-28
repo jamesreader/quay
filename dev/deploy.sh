@@ -5,6 +5,7 @@
 #   ~/.local/share/icons/hicolor/…/quay.svg the icon
 #   ~/.local/share/kwin-wayland/effects/blurout  Blur Out, copied (not linked), so work in
 #                                           progress in this checkout never reaches KWin
+#   ~/.local/share/plasma/systemsettings/externalmodules/quay.desktop  Quay in System Settings
 #   ~/.config/systemd/user/quay.service     starts it at login, restarts it if it crashes
 # then restarts the dock. Your settings (~/.config/quayrc) are left as they are.
 #   dev/deploy.sh            build, install, restart
@@ -39,6 +40,21 @@ X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activat
 Name=Quay Settings
 Icon=configure
 Exec=$HOME/.local/bin/quay --settings
+DESKTOP
+# System Settings lists Quay under Workspace (an external module: it opens Quay Settings).
+ext="$HOME/.local/share/plasma/systemsettings/externalmodules"
+mkdir -p "$ext"
+cat > "$ext/quay.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Service
+Name=Dock & Top Bar (Quay)
+Comment=Quay's dock, top bar, Launchpad and hot corners
+Icon=quay
+Exec=$HOME/.local/bin/quay --settings
+Categories=Qt;KDE;X-KDE-settings-workspace;
+X-KDE-ServiceTypes=SystemSettingsExternalApp
+X-KDE-System-Settings-Parent-Category=workspace
+X-KDE-Keywords=dock,quay,top bar,menu bar,launchpad,hot corners,mydockfinder,panel
 DESKTOP
 gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 kbuildsycoca6 >/dev/null 2>&1 || true
