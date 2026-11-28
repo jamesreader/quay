@@ -637,6 +637,10 @@ void Bridge::placeLayerWindow(QObject* window, const QString& anchors, int left,
   l->setAnchors(a);
   l->setMargins(QMargins(left, top, right, bottom));
   l->setExclusiveZone(exclusive);
+  // Stretched between opposite edges: let the compositor size it to whatever screen it's on.
+  const bool wide = a.testFlag(LayerShellQt::Window::AnchorLeft) && a.testFlag(LayerShellQt::Window::AnchorRight);
+  const bool tall = a.testFlag(LayerShellQt::Window::AnchorTop) && a.testFlag(LayerShellQt::Window::AnchorBottom);
+  if (wide || tall) l->setDesiredSize(QSize(wide ? 0 : win->width(), tall ? 0 : win->height()));
 }
 
 void Bridge::setWindowInput(QObject* window, qreal x, qreal y, qreal w, qreal h) {

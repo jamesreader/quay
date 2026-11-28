@@ -8,6 +8,7 @@ Window {
 
     property var catalog: []
     property bool open: false
+    property var dockWindow     // opens on the dock's screen, at that screen's size
     readonly property var apps: {
         const q = search.text.trim().toLowerCase();
         if (q === "")
@@ -27,11 +28,19 @@ Window {
         bridge.placeLayerWindow(pad, "top bottom left right", 0, 0, 0, 0, -1);
     }
 
+    onWidthChanged: if (open) bridge.setWindowBlur(pad, 0, 0, width, height, 0)
+    onHeightChanged: if (open) bridge.setWindowBlur(pad, 0, 0, width, height, 0)
+
     function toggle() { open ? close() : show(); }
     function show() {
         catalog = bridge.appCatalog();
         search.text = "";
         open = true;
+        if (dockWindow && dockWindow.screen) {
+            bridge.setLayerScreenLike(pad, dockWindow);
+            width = dockWindow.screen.width;
+            height = dockWindow.screen.height;
+        }
         stage.opacity = 0;
         stage.scale = 1.08;
         visible = true;

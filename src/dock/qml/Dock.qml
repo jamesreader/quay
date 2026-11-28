@@ -1502,6 +1502,7 @@ Item {
 
     Launchpad {
         id: launchpad
+        dockWindow: root.Window.window
     }
 
     FxOverlay {
