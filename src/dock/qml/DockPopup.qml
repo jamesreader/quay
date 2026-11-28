@@ -16,6 +16,7 @@ Window {
     readonly property bool shown: visible && !closing
     property bool closing: false
     property string ownerKey: ""
+    property bool bare: false   // just the content: no card, arrow, shadow or blur
 
     // Room around the card for its shadow and the little arrow.
     readonly property real pad: 22
@@ -92,7 +93,9 @@ Window {
     }
 
     function updateBlur() {
-        if (visible)
+        if (visible && bare)
+            bridge.setWindowBlur(popup, 0, 0, 0, 0, 0);
+        else if (visible)
             bridge.setWindowBlur(popup, card.x, card.y, card.width, card.height, card.radius);
     }
 
@@ -137,6 +140,7 @@ Window {
 
         Rectangle {
             id: plate
+            visible: !popup.bare
             anchors.fill: parent
             radius: card.radius
             color: Qt.rgba(0.11, 0.11, 0.13, 0.74)
@@ -153,6 +157,7 @@ Window {
         }
         // The arrow: the outer half of a small rotated square, on the side facing the dock.
         Item {
+            visible: !popup.bare
             clip: true
             readonly property bool across: popup.edge === "bottom" || popup.edge === "top"
             x: across ? 0 : popup.edge === "left" ? -popup.arrow : card.width

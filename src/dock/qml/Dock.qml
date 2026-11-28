@@ -1355,8 +1355,10 @@ Item {
         if (dragActive || extDragActive)
             return;
         const s = slotByKey(hoveredKey);
-        if (popupCapable(s) || previewCapable(s)) {
-            popupTimer.interval = popupCapable(s) ? settings.popupDelayMs : settings.previewDelayMs;
+        const drawer = s && s.kind === "drawer" && settings.drawerOpenOnHover;
+        if (popupCapable(s) || previewCapable(s) || drawer) {
+            popupTimer.interval = drawer ? settings.drawerDelayMs
+                                : popupCapable(s) ? settings.popupDelayMs : settings.previewDelayMs;
             popupCandidate = hoveredKey;
             if (popupKey !== "" && popupKey !== hoveredKey)
                 openPopup(hoveredKey);   // already browsing popups: switch at once
@@ -1440,12 +1442,16 @@ Item {
     DockPopup {
         id: drawerPopup
         edge: root.edge
+        // The fan stands free above the dock: no card around it.
+        bare: drawerView.style === "fan"
         cardWidth: drawerView.implicitWidth + 28
         cardHeight: drawerView.implicitHeight + 28
         onHoverLeft: leaveGrace.restart()
         DrawerView {
             id: drawerView
             anchors.fill: parent
+            style: root.edge === "bottom" ? settings.drawerStyle : (settings.drawerStyle === "fan" ? "list" : settings.drawerStyle)
+            open: drawerPopup.visible && !drawerPopup.closing
             onLaunched: root.closePopups()
         }
     }

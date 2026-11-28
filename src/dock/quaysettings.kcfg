@@ -137,6 +137,18 @@
       <default>300</default>
       <min>140</min><max>600</max>
     </entry>
+    <entry name="DrawerStyle" type="String">
+      <label>How a drawer opens: fan (a leaning stack rising from the dock, like macOS), grid or list</label>
+      <default>fan</default>
+    </entry>
+    <entry name="DrawerOpenOnHover" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="DrawerDelayMs" type="Int">
+      <label>Hover time before a drawer opens</label>
+      <default>400</default>
+      <min>0</min><max>3000</max>
+    </entry>
     <entry name="RearrangeMs" type="Int">
       <label>How long icons take to slide into a new place (drag, add, remove)</label>
       <default>240</default>

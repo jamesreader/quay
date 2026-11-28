@@ -391,6 +391,39 @@ FormCard.FormCardPage {
         }
     }
 
+    FormCard.FormHeader { title: "Drawers" }
+    FormCard.FormCard {
+        FormCard.FormComboBoxDelegate {
+            text: "How drawers open"
+            description: "Fan works on a dock along the bottom; on the sides it shows as a list."
+            model: [
+                { text: "Fan: a leaning stack rising from the dock", value: "fan" },
+                { text: "Grid", value: "grid" },
+                { text: "List", value: "list" }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, ["fan", "grid", "list"].indexOf(settings.drawerStyle))
+            onActivated: settings.drawerStyle = currentValue
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormSwitchDelegate {
+            text: "Open a drawer when you hover over it"
+            checked: settings.drawerOpenOnHover
+            onToggled: settings.drawerOpenOnHover = checked
+        }
+        SliderRow {
+            enabled: settings.drawerOpenOnHover
+            text: "Hover for"
+            from: 0; to: 2000; stepSize: 50
+            unit: " ms"
+            zeroText: "at once"
+            value: settings.drawerDelayMs
+            defaultValue: settings.defaultDrawerDelayMsValue
+            onMoved: (v) => settings.drawerDelayMs = Math.round(v)
+        }
+    }
+
     FormCard.FormHeader { title: "Quay's own" }
     FormCard.FormCard {
         FormCard.FormSwitchDelegate {

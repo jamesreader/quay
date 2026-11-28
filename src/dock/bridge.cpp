@@ -864,6 +864,11 @@ QMenu* Bridge::buildItemMenu(const QVariantMap& info) {
     menu->addAction(QIcon::fromTheme("document-edit"), "Edit Drawer…", this,
                     [this, id] { showSettings("Items:drawer:" + id); });
     menu->addAction(QIcon::fromTheme("edit-rename"), "Rename…", this, [this, id] { askDrawerName(id, -1); });
+    QMenu* style = menu->addMenu(QIcon::fromTheme("view-list-icons"), "Style");
+    addChoices(style, {{"fan", "Fan (a leaning stack)"}, {"grid", "Grid"}, {"list", "List"}},
+               QuaySettings::drawerStyle(), [](const QString& v) { QuaySettings::setDrawerStyle(v); });
+    addToggle(menu, "input-mouse", "Open on Hover", QuaySettings::drawerOpenOnHover(),
+              [](bool on) { QuaySettings::setDrawerOpenOnHover(on); });
   } else if (type == "folder") {
     const QString url = info["url"].toString();
     const QString path = id;

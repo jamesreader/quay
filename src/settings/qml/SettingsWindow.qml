@@ -87,6 +87,7 @@ Kirigami.ApplicationWindow {
         ["Animation", "Launch bounce", "hop jump height"],
         ["Animation", "Blur Out", "window close open blur strength glow"],
         ["Animation", "Magic Lamp", "minimize genie"],
+        ["Items", "Drawers", "drawer stack fan grid list folder group hover"],
         ["Items", "Pinned apps and items", "add app separator space folder system shortcut remove order"],
         ["Widgets", "Calendar", "week numbers date"],
         ["Widgets", "Weather", "location city units forecast temperature animation"],
