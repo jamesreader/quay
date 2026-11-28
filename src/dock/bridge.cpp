@@ -42,15 +42,22 @@
 #include <cmath>
 #include <cstdio>
 
+#include <QUrlQuery>
+
 #include "kwineffects.h"
 #include "quaysettings.h"
 #include "support.h"
 #include "zones.h"
 
 QPixmap IconProvider::requestPixmap(const QString& id, QSize* size, const QSize& requestedSize) {
-  const QSize want = requestedSize.isValid() ? requestedSize : QSize(256, 256);
+  // An Image asks for 0×0 while it's still being laid out; give it a full-size icon instead.
+  const QSize want = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(256, 256);
   QString key = QUrl::fromPercentEncoding(id.toUtf8());
-  key = key.left(key.indexOf('?') >= 0 ? key.indexOf('?') : key.size());
+  // "?size=16" asks for the theme's 16 px design drawn at the requested size: small status
+  // icons are monochrome there, while bigger sizes can come out in colour.
+  const int q = key.indexOf('?');
+  const int designSize = q >= 0 ? QUrlQuery(key.mid(q + 1)).queryItemValue("size").toInt() : 0;
+  key = key.left(q >= 0 ? q : key.size());
   QIcon icon = store_->get(key);
   if (icon.isNull()) {
     icon = key.startsWith('/') || key.startsWith(":/") ? QIcon(key) : QIcon::fromTheme(key);
@@ -58,7 +65,9 @@ QPixmap IconProvider::requestPixmap(const QString& id, QSize* size, const QSize&
   if (icon.isNull()) {
     icon = QIcon::fromTheme("application-x-executable");
   }
-  QPixmap pixmap = icon.pixmap(want, 1.0);
+  QPixmap pixmap = designSize > 0 ? icon.pixmap(QSize(designSize, designSize), qreal(want.width()) / designSize)
+                                   : icon.pixmap(want, 1.0);
+  if (designSize > 0) pixmap.setDevicePixelRatio(1.0);  // hand QML the full-resolution pixels
   if (size) {
     *size = pixmap.size();
   }

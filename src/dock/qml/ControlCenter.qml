@@ -35,7 +35,11 @@ Item {
         awake = bridge.keepAwake();
         power = bridge.powerProfile();
     }
-    onVisibleChanged: if (visible) { powerError = ""; refresh(); }
+    // The bar calls this each time the popover opens (the item itself stays visible).
+    function opened() {
+        powerError = "";
+        refresh();
+    }
     Component.onCompleted: refresh()
     Timer {
         id: refreshSoon

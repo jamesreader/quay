@@ -127,8 +127,14 @@ FormCard.FormCardPage {
             onToggled: settings.barShowControlCenter = checked
         }
         FormCard.FormSwitchDelegate {
+            text: "Network status"
+            description: "Wired, Wi-Fi strength or not connected; an amber dot while connected but not online. Click for the control centre."
+            checked: settings.barShowNetwork
+            onToggled: settings.barShowNetwork = checked
+        }
+        FormCard.FormSwitchDelegate {
             text: "Tray icons"
-            description: "Apps' own tray icons: click, right-click for their menu, scroll. Plasma's built-in network, sound and battery widgets come later with a control centre."
+            description: "Apps' own tray icons: click, right-click for their menu, scroll."
             checked: settings.barShowTray
             onToggled: settings.barShowTray = checked
         }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.taskmanager as TaskManager
+import org.kde.plasma.networkmanagement as PlasmaNM
 import "Wx.js" as Wx
 
 // Quay's top bar (MyDockFinder's "Finder" bar). Stage 1: the Quay menu, the focused app's
@@ -354,20 +355,46 @@ Item {
                 }
             }
             }
+            // Network: the connection's own icon (wired, Wi-Fi strength, none), with an amber dot
+            // while connected but not online. Click for the control centre.
+            BarButton {
+                id: netButton
+                visible: settings.barShowNetwork
+                onClicked: bar.toggleControls(netButton)
+                Item {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.round(bar.height * 0.58)
+                    height: width
+                    Image {
+                        id: netImage
+                        anchors.fill: parent
+                        source: "image://icon/" + (connectionIcon.connectionIcon || "network-disconnect") + "?size=16"
+                        sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                        smooth: true
+                    }
+                    SequentialAnimation {  // pulses while connecting
+                        running: connectionIcon.connecting
+                        loops: Animation.Infinite
+                        onStopped: netImage.opacity = 1
+                        NumberAnimation { target: netImage; property: "opacity"; to: 0.35; duration: 600 }
+                        NumberAnimation { target: netImage; property: "opacity"; to: 1; duration: 600 }
+                    }
+                    Rectangle {
+                        // NetworkManager's connectivity: 1 none, 2 behind a portal, 3 limited, 4 online.
+                        visible: netStatus.connectivity >= 1 && netStatus.connectivity <= 3 && netStatus.activeConnections !== ""
+                        width: 6; height: 6; radius: 3
+                        color: "#f0b030"
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: -1
+                    }
+                }
+            }
             // Control centre: two little switches, like macOS.
             BarButton {
                 id: ccButton
                 visible: settings.barShowControlCenter
-                onClicked: {
-                    if (ccPopup.shown)
-                        ccPopup.dismiss();
-                    else {
-                        calendarPopup.dismiss();
-                        weatherPopup.dismiss();
-                        controls.refresh();
-                        ccPopup.openFor(ccButton, bar, "bar:controls");
-                    }
-                }
+                onClicked: bar.toggleControls(ccButton)
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
@@ -452,6 +479,22 @@ Item {
         }
     }
 
+    PlasmaNM.NetworkStatus { id: netStatus }
+    PlasmaNM.ConnectionIcon {
+        id: connectionIcon
+        connectivity: netStatus.connectivity
+    }
+    function toggleControls(button) {
+        if (ccPopup.shown)
+            ccPopup.dismiss();
+        else {
+            calendarPopup.dismiss();
+            weatherPopup.dismiss();
+            controls.refresh();
+            ccPopup.openFor(button, bar, "bar:controls");
+        }
+    }
+
     // Test hook: qdbus6 org.kde.Quay(.Dev) /Quay org.kde.Quay.Debug bar-popup controls|weather|calendar
     Connections {
         target: bridge
@@ -470,6 +513,7 @@ Item {
         cardWidth: ccView.implicitWidth + 28
         cardHeight: ccView.implicitHeight + 28
         onHoverLeft: popupClose.restart()
+        onShownChanged: if (shown) ccView.opened()
         ControlCenter {
             id: ccView
             anchors.fill: parent

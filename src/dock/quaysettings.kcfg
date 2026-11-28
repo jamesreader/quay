@@ -436,6 +436,10 @@
     <entry name="BarShowControlCenter" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="BarShowNetwork" type="Bool">
+      <label>Show the network's status in the bar, with a dot while connected but not online</label>
+      <default>true</default>
+    </entry>
     <entry name="BarShowTray" type="Bool">
       <label>Tray icons of running apps (Discord, Steam, KDE Connect, …)</label>
       <default>true</default>

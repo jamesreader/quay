@@ -98,6 +98,7 @@ Kirigami.ApplicationWindow {
         ["Widgets", "Weather", "location city units forecast temperature animation"],
         ["Widgets", "Trash", "empty bin"],
         ["Bar", "Top bar", "menu bar finder clock hide delay"],
+        ["Bar", "Network status", "network online offline internet wifi wired ethernet connection icon tray"],
         ["Edges", "Window zones", "zones snap layouts tiling fancyzones snap assist drag top split halves thirds"],
         ["Edges", "Window snapping", "snap magnet windows edges align drag"],
         ["Edges", "Hot corners", "corner show desktop present windows overview action"],
