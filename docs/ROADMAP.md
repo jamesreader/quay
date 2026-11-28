@@ -47,49 +47,38 @@ Principles the user has set:
   window with search, an app picker and KWin screen-edge controls, the icon, and a
   stable install (`dev/deploy.sh`, `quay.service`) separate from the dev build.
 
+- **27 Nov, later** (all deployed): Launchpad (full screen, search, Meta key, right-click Add
+  to Dock, drag to the dock), drawers (fan, grid, list; open on hover), desktop looks (a
+  preset domain for colours, icons, cursors, Plasma style, decoration; macOS and Windows 11
+  looks), live window previews, window snapping controls, choosing the dock's and bar's
+  screen, bar menus that follow the pointer, desktop icons clear of the bar, menus placed
+  correctly on layer-shell surfaces.
+- **Folder stacks** (27 Nov night): a folder on the dock opens as a stack of its files in the
+  drawer style (newest first, thumbnails; fan has Open in File Manager on top; grid and list
+  step into subfolders and scroll). Settings → Items → Folder stacks.
+- **Control centre**: Night Light (KWin's, kwinrc [NightColor] Active with a change notice)
+  and Keep Awake (PowerDevil inhibition held by Quay).
+- **System Settings entry**: Workspace → Dock & Top Bar (Quay), an external module that opens
+  Quay Settings (installed by deploy.sh).
+- Click feedback (icons darken while pressed) and macOS-style tooltips (pill with a pointer).
+
+## The bar (MDF's "Finder" bar)
+Done 27 Nov: Quay menu, focused app, global menu (click; menus follow the pointer), tray
+(StatusNotifierItem host), control centre (Wi-Fi, Bluetooth, Do Not Disturb, network, Night
+Light, Keep Awake, brightness, sound, now playing), weather, clock and calendar, hiding.
+Plasma has no panels left.
+
 ## Next
-- **Whole-desktop styles** (the user's request, 27 Nov): one click to make the whole desktop
-  look like macOS or Windows. Presets are made of domains (`Presets::registerDomain` in
-  `src/dock/support.cpp`); add a `desktop` domain whose capture/apply/matches drive
-  `plasma-apply-lookandfeel`, `plasma-apply-colorscheme`, `plasma-apply-cursortheme`,
-  `plasma-apply-desktoptheme`, the icon theme (kdeglobals [Icons] + `plasma-changeicons`)
-  and the window decoration (kwinrc [org.kde.kdecoration2]). Then "macOS" and "Windows"
-  style presets that set the desktop and dock together, and a section for them on the
-  Presets page (it already has a placeholder).
-- **Live window previews** on hover: DONE 27 Nov (WindowPreviews.qml; PipeWire via ScreencastingRequest). (PipeWire via `org.kde.taskmanager` ScreencastingRequest
-  + `org.kde.pipewire` PipeWireSourceItem; the grant is already in quay-dev.desktop). MDF
-  used 416 px with title, close button and Aero Peek.
-- Launchpad: DONE (`Launchpad.qml`; `system:launchpad` item, Meta key, `ToggleLaunchpad` on D-Bus).
-- Drawers: DONE (drawer:Name items, DrawerTile/DrawerView, editor on the On the Dock page).
-- Folder stacks: a fan or grid of a folder's newest files on hover.
-- System Settings page (KCM) wrapping the same QML pages.
-- Multiple screens: DONE for choosing a screen (dock and bar each: main screen or a named one,
-  re-placed when screens change). Still to do: the dock on every screen at once.
-- Click feedback (icon darkens while pressed), tooltips styled like macOS.
+- **The dock on every screen at once.** Today the dock and bar each pick one screen. Needs
+  the per-window parts of `Bridge` (thickness, input region, blur, popups, grabs) split into
+  a per-screen object, one `Dock.qml` view each, with the item list shared. The user's other
+  screen runs Plex HTPC full screen, so this waits until it's wanted.
+- A real KCM (the settings pages inside System Settings rather than opening Quay Settings).
+- Battery tile on laptops (the control centre shows none on a desktop).
 
-## Later: more MDF parity
-- Indicator styles: per-window dots, active-window highlight.
-- Trash with full/empty icon and drop-to-trash. Folder stacks are a maybe.
-
-## 4. The bar (MDF's "Finder" bar)
-**Stage 1 done (27 Nov):** `src/dock/qml/Bar.qml`, a layer-shell bar in the dock's process
-(Settings → Top Bar; off by default). The Quay menu (settings, lock, sleep, restart, shut
-down, log out), the focused app's name, weather and a clock with the forecast and calendar
-popups, and hiding where the pointer just rests on the top edge (BarShowDelayMs, 1.5 s).
-**Stage 2 (27 Nov):** the focused app's global menu (`src/dock/globalmenu.*`, a small
-com.canonical.dbusmenu client). Click to open; switching menus by hovering while one is
-open was added later the same day. **Stage 3 (27 Nov):** a tray (`src/dock/tray.*`, a
-StatusNotifierItem host; menus via the dbusmenu client). **Stage 4 (27 Nov):** the control centre (`ControlCenter.qml`, `controls.*`): Wi-Fi,
-Bluetooth, Do Not Disturb and network tiles, display brightness, sound, now playing.
-Next: retire Plasma's top bar (ask the user first), night light, a battery tile on laptops; then retire Plasma's panel 42 (ask the user first).
-
-Plasma's top panel already provides the global menu, tray, weather, monitors, search and a
-clock with seconds. The open question is the shell: style panel 42 into an MDF-look bar, or
-build a Quay bar that hosts Plasma's tray and global menu. Then add a combined
-control-centre popover (Wi-Fi, Bluetooth, sound, display, battery) and auto-hide with a
-delay.
-
-## 5. Elsewhere in MDF
-- Rounded screen corners (check third-party KWin effects, or write one like Blur Out).
-- Dark mode at sunrise and sunset (check Plasma 6.5+ day/night switching).
-- Package: install to `~/.local` or as a .deb, autostart, Blur Out installed properly.
+## Later
+- Rounded screen corners (a small KWin effect like Blur Out, or a third-party one).
+- Dark mode at sunset (Plasma 6.5+ has day/night switching of the global theme; Quay's
+  "My Look" preset would need a dark twin).
+- A Spotlight-style search window built on KRunner's engine.
+- Packaging: a .deb with Blur Out and the user unit.
