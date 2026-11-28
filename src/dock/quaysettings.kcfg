@@ -88,6 +88,10 @@
       <label>The calendar, weather and trash were added to an existing dock once</label>
       <default>false</default>
     </entry>
+    <entry name="TookMetaKey" type="Bool">
+      <label>Meta was taken from Plasma's (now panel-less) app launcher for Launchpad once</label>
+      <default>false</default>
+    </entry>
   </group>
 
   <group name="Behaviour">

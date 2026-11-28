@@ -598,10 +598,14 @@ void Bridge::setLayerKeyboard(QObject* window, const QString& mode) {
 void Bridge::setLayerScreenLike(QObject* window, QObject* other) {
   auto* win = qobject_cast<QWindow*>(window);
   auto* ref = qobject_cast<QWindow*>(other);
-  if (!win || !ref || !ref->screen() || win->screen() == ref->screen()) return;
+  if (!win || !ref || !ref->screen()) return;
+  auto* l = LayerShellQt::Window::get(win);
+  // Pin the layer surface's own screen too: unpinned, the compositor puts it wherever the
+  // pointer is.
+  if (win->screen() == ref->screen() && l->screen() == ref->screen()) return;
   const bool wasVisible = win->isVisible();
   if (wasVisible) win->hide();  // a layer surface picks its screen when it's mapped
-  LayerShellQt::Window::get(win)->setScreen(ref->screen());
+  l->setScreen(ref->screen());
   win->setScreen(ref->screen());
   if (wasVisible) win->show();
 }

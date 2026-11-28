@@ -32,6 +32,8 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KGlobalAccel>
+#include <QAction>
 #include <LayerShellQt/Window>
 
 #include <cmath>
@@ -247,6 +249,26 @@ int main(int argc, char** argv) {
   GlobalMenu globalMenu;
   // Only the real dock provides the registrar (the dev build would just fail to own it).
   MenuRegistrar* registrar = QUAY_DEV_BUILD ? nullptr : new MenuRegistrar(&app);
+
+  // Meta opens Launchpad: Quay's own global shortcut, so it shows (and can be changed) in
+  // System Settings → Shortcuts → Quay. Plasma's app launcher held Meta, but with no panels
+  // there's no launcher left for it to open, so Quay takes it once (Alt+F1 stays Plasma's).
+  if (!QUAY_DEV_BUILD) {
+    auto* launchpadAction = new QAction(QStringLiteral("Open Launchpad"), &app);
+    launchpadAction->setObjectName(QStringLiteral("launchpad"));
+    launchpadAction->setProperty("componentName", QStringLiteral("quay"));
+    launchpadAction->setProperty("componentDisplayName", QStringLiteral("Quay"));
+    const QKeySequence meta(Qt::Key_Meta);
+    if (!QuaySettings::tookMetaKey()) {
+      KGlobalAccel::stealShortcutSystemwide(meta);
+      KGlobalAccel::self()->setShortcut(launchpadAction, {meta}, KGlobalAccel::NoAutoloading);
+      QuaySettings::setTookMetaKey(true);
+      QuaySettings::self()->save();
+    }
+    KGlobalAccel::self()->setDefaultShortcut(launchpadAction, {meta});
+    KGlobalAccel::self()->setShortcut(launchpadAction, {meta});  // loads the user's choice
+    QObject::connect(launchpadAction, &QAction::triggered, &bridge, [&bridge] { bridge.command("launchpad"); });
+  }
   Q_UNUSED(registrar);
   view.rootContext()->setContextProperty("globalMenu", &globalMenu);
   Tray tray(&icons, &globalMenu);

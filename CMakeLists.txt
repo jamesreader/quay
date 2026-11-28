@@ -20,7 +20,7 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 option(QUAY_DEV "Load QML from the source tree and reload it live" ON)
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Gui Quick QuickControls2 Widgets DBus)
-find_package(KF6 6.8 REQUIRED COMPONENTS Config WindowSystem I18n)
+find_package(KF6 6.8 REQUIRED COMPONENTS Config WindowSystem I18n GlobalAccel)
 find_package(LayerShellQt 6.0 REQUIRED)
 
 add_executable(quay
@@ -35,7 +35,7 @@ kconfig_add_kcfg_files(quay GENERATE_MOC src/dock/quaysettings.kcfgc)
 target_include_directories(quay PRIVATE src/dock)
 target_link_libraries(quay
     Qt6::Gui Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::DBus
-    KF6::ConfigCore KF6::ConfigGui KF6::WindowSystem KF6::I18n KF6::I18nQml
+    KF6::ConfigCore KF6::ConfigGui KF6::WindowSystem KF6::I18n KF6::I18nQml KF6::GlobalAccel
     LayerShellQt::Interface)
 
 file(GLOB QUAY_DOCK_QML CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/src
