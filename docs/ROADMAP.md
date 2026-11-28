@@ -61,6 +61,12 @@ Principles the user has set:
 - **System Settings entry**: Workspace → Dock & Top Bar (Quay), an external module that opens
   Quay Settings (installed by deploy.sh).
 - Click feedback (icons darken while pressed) and macOS-style tooltips (pill with a pointer).
+- **Rounded screen corners** (27 Nov night): click-through overlay corners on every screen,
+  Settings → Look → Screen corners.
+- **Window zones**: drag a window to the top for a shelf of layouts (suited to the screen's
+  shape); pull down to open a layout full size; span two zones at their border; Snap Assist
+  with live thumbnails. `zones.*`, `Zones.qml`, `ZoneLayouts.js`, KWin script quay-zones.js.
+  Settings → Corners & Edges → Window zones.
 
 ## The bar (MDF's "Finder" bar)
 Done 27 Nov: Quay menu, focused app, global menu (click; menus follow the pointer), tray
@@ -77,7 +83,8 @@ Plasma has no panels left.
 - Battery tile on laptops (the control centre shows none on a desktop).
 
 ## Later
-- Rounded screen corners (a small KWin effect like Blur Out, or a third-party one).
+- Zones: your own layouts (an editor), per-app remembered zones, keyboard shortcuts to move a
+  window between zones, and layouts for the Plex TV screen.
 - Dark mode at sunset (Plasma 6.5+ has day/night switching of the global theme; Quay's
   "My Look" preset would need a dark twin).
 - A Spotlight-style search window built on KRunner's engine.
