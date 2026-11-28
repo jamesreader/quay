@@ -249,6 +249,8 @@ class Bridge : public QObject, protected QDBusContext {
   QMenu* buildDockMenu(int insertIndex);
   void fillDockMenu(QMenu* menu, int insertIndex);
   void addToDockMenu(QMenu* menu, int insertIndex);
+  // Log Out…, Restart…, Shut Down… at the end of a dock menu (Settings: MenuSessionActions).
+  void addSessionActions(QMenu* menu);
   void popup(QMenu* menu, qreal x, qreal y);
   int defaultInsertIndex(const QString& raw) const;
   int indexOfRaw(const QString& raw) const;

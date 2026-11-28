@@ -97,6 +97,16 @@ FormCard.FormCardPage {
         }
     }
 
+    FormCard.FormHeader { title: "Right-click menu" }
+    FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            text: "Log Out, Restart and Shut Down"
+            description: "At the bottom of the dock's right-click menus, not just the top bar's."
+            checked: settings.menuSessionActions
+            onToggled: settings.menuSessionActions = checked
+        }
+    }
+
     FormCard.FormHeader { title: "Window previews" }
     FormCard.FormCard {
         FormCard.FormSwitchDelegate {

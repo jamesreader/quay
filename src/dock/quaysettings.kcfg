@@ -128,6 +128,10 @@
       <label>Stop icons being dragged around or off the dock</label>
       <default>false</default>
     </entry>
+    <entry name="MenuSessionActions" type="Bool">
+      <label>Put Log Out, Restart and Shut Down at the top level of the dock's right-click menus</label>
+      <default>true</default>
+    </entry>
     <entry name="PopupDelayMs" type="Int">
       <label>Hover time before the calendar, weather or folder popup opens</label>
       <default>450</default>

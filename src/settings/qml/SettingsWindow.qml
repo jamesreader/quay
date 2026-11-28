@@ -78,6 +78,7 @@ Kirigami.ApplicationWindow {
         ["Behaviour", "Popup delay", "calendar weather hover"],
         ["Behaviour", "Rearranging speed", "slide move icons"],
         ["Behaviour", "Sounds", "trash audio"],
+        ["Behaviour", "Right-click menu", "log out logout restart reboot shut down shutdown power menu"],
         ["Behaviour", "Window previews", "preview thumbnail live hover windows"],
         ["Look", "Dock background", "glass frosted shelf blur tint colour color"],
         ["Look", "Reflections", "mirror shelf floor"],

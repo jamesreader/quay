@@ -823,6 +823,7 @@ QMenu* Bridge::buildTaskMenu(const QVariantMap& info) {
   const int index = info.value("index", -1).toInt();
   fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
   menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
+  addSessionActions(menu);
   return menu;
 }
 
@@ -934,6 +935,7 @@ QMenu* Bridge::buildItemMenu(const QVariantMap& info) {
   menu->addSeparator();
   fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
   menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
+  addSessionActions(menu);
   return menu;
 }
 
@@ -942,7 +944,17 @@ QMenu* Bridge::buildDockMenu(int insertIndex) {
   menu->setAttribute(Qt::WA_DeleteOnClose);
   menu->addSection(QIcon(":/quay/icons/quay.svg"), "Quay");
   fillDockMenu(menu, insertIndex);
+  addSessionActions(menu);
   return menu;
+}
+
+void Bridge::addSessionActions(QMenu* menu) {
+  if (!QuaySettings::menuSessionActions()) return;
+  menu->addSeparator();
+  for (const QString id : {"logout", "restart", "shutdown"}) {
+    const auto* a = findSystemAction(id);
+    if (a) menu->addAction(QIcon::fromTheme(a->icon), a->name, this, [id] { runSystemAction(id); });
+  }
 }
 
 void Bridge::addToDockMenu(QMenu* add, int insertIndex) {
