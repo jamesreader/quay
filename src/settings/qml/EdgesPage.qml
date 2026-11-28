@@ -59,6 +59,52 @@ FormCard.FormCardPage {
         }
     }
 
+    // KWin's snapping, while you drag a window.
+    property real windowSnap: kwin.value("Windows", "WindowSnapZone", 10)
+    property real borderSnap: kwin.value("Windows", "BorderSnapZone", 10)
+    property real centerSnap: kwin.value("Windows", "CenterSnapZone", 0)
+    property bool snapOverlapOnly: kwin.value("Windows", "SnapOnlyWhenOverlapping", false)
+
+    FormCard.FormHeader { title: "Window snapping" }
+    FormCard.FormCard {
+        FormCard.FormTextDelegate {
+            text: "While you drag a window, it clicks into line with other windows and the screen edges when it gets this close. 0 turns that kind off. These are KWin settings, for every window."
+            textItem.wrapMode: Text.Wrap
+        }
+        SliderRow {
+            text: "Snap to other windows within"
+            from: 0; to: 100; stepSize: 1
+            unit: " px"
+            zeroText: "off"
+            value: page.windowSnap
+            defaultValue: 10
+            onMoved: (v) => { page.windowSnap = Math.round(v); kwin.setOption("Windows", "WindowSnapZone", page.windowSnap); }
+        }
+        SliderRow {
+            text: "Snap to screen edges within"
+            from: 0; to: 100; stepSize: 1
+            unit: " px"
+            zeroText: "off"
+            value: page.borderSnap
+            defaultValue: 10
+            onMoved: (v) => { page.borderSnap = Math.round(v); kwin.setOption("Windows", "BorderSnapZone", page.borderSnap); }
+        }
+        SliderRow {
+            text: "Snap to the middle of the screen within"
+            from: 0; to: 100; stepSize: 1
+            unit: " px"
+            zeroText: "off"
+            value: page.centerSnap
+            defaultValue: 0
+            onMoved: (v) => { page.centerSnap = Math.round(v); kwin.setOption("Windows", "CenterSnapZone", page.centerSnap); }
+        }
+        FormCard.FormSwitchDelegate {
+            text: "Only snap to windows it would overlap"
+            checked: page.snapOverlapOnly
+            onToggled: { page.snapOverlapOnly = checked; kwin.setOption("Windows", "SnapOnlyWhenOverlapping", checked); }
+        }
+    }
+
     FormCard.FormHeader { title: "Your top bar, corners and other edges" }
     FormCard.FormCard {
         FormCard.FormTextDelegate {

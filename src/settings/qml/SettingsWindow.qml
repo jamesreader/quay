@@ -93,6 +93,7 @@ Kirigami.ApplicationWindow {
         ["Widgets", "Weather", "location city units forecast temperature animation"],
         ["Widgets", "Trash", "empty bin"],
         ["Bar", "Top bar", "menu bar finder clock hide delay"],
+        ["Edges", "Window snapping", "snap magnet windows edges align drag"],
         ["Edges", "Hot corners", "corner show desktop present windows overview action"],
         ["Edges", "Screen edge glow", "blue glow corner kwin top bar panel push back delay"]
     ]
