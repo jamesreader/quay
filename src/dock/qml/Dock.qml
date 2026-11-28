@@ -1179,6 +1179,8 @@ Item {
     property bool pointerAtEdge: false
     property bool overlapAny: false
     property bool overlapActive: false
+    property var overlapNames: []   // for the debug "slots" print
+    property var overlapRect: ({})
 
     readonly property bool holdOpen: hovering || dragActive || extDragActive || bridge.menuOpen
                                      || popupKey !== "" || revealHold || pressedKey !== ""
@@ -1283,6 +1285,8 @@ Item {
                               : { x: o.x + s0, y: o.y + crossPos(0, restBand), w: restLength, h: restBand };
         let any = false;
         let active = false;
+        let hits = [];
+        overlapRect = rect;
         // Show Desktop tucks every window away, but they still count as open.
         for (let r = 0; r < (bridge.showingDesktop ? 0 : windowsModel.count); ++r) {
             const idx = windowsModel.makeModelIndex(r);
@@ -1291,10 +1295,15 @@ Item {
             const g = windowsModel.data(idx, R.Geometry);
             if (!g)
                 continue;
-            const full = windowsModel.data(idx, R.IsFullScreen) === true;
+            // Full screen only matters on this screen (a film on the other monitor shouldn't hide the dock).
+            const onThisScreen = g.x < Screen.virtualX + screenWidth && g.x + g.width > Screen.virtualX
+                                 && g.y < Screen.virtualY + screenHeight && g.y + g.height > Screen.virtualY;
+            const full = windowsModel.data(idx, R.IsFullScreen) === true && onThisScreen;
             const hit = full || (g.x < rect.x + rect.w && g.x + g.width > rect.x
                                  && g.y < rect.y + rect.h && g.y + g.height > rect.y);
             if (hit) {
+                hits.push((windowsModel.data(idx, Qt.DisplayRole) || "?") + " @" + g.x + "," + g.y + " " + g.width + "x" + g.height
+                          + (full ? " fullscreen" : ""));
                 any = true;
                 if (windowsModel.data(idx, R.IsActive) === true)
                     active = true;
@@ -1302,6 +1311,7 @@ Item {
         }
         overlapAny = any;
         overlapActive = active;
+        overlapNames = hits;
     }
 
     // ---- Popups ---------------------------------------------------------------------
@@ -1555,6 +1565,7 @@ Item {
                         "hovering", hovering, "popup", popupKey, "s0", s0.toFixed(1), "length", restLength.toFixed(1),
                         "style", stage.style, "stage", stage.opacity.toFixed(2), "content", content.opacity.toFixed(2),
                         "ghost", settings.ghostOpacity);
+            console.log("quay overlap rect", JSON.stringify(overlapRect), "windows:", JSON.stringify(overlapNames));
         }
     }
 

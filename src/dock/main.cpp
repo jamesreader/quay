@@ -323,7 +323,7 @@ int main(int argc, char** argv) {
     l->setAnchors({LayerShellQt::Window::AnchorTop, LayerShellQt::Window::AnchorLeft,
                    LayerShellQt::Window::AnchorRight});
     l->setDesiredSize(QSize(0, h));
-    l->setExclusiveZone(QuaySettings::barAutoHide() == "off" ? h : 0);
+    l->setExclusiveZone(QuaySettings::barAutoHide() == "off" || QuaySettings::barReserveSpace() ? h : 0);
     QScreen* screen = barView->screen() ? barView->screen() : QGuiApplication::primaryScreen();
     barView->resize(screen->size().width(), h);
   };
@@ -370,6 +370,7 @@ int main(int argc, char** argv) {
   QObject::connect(qApp, &QGuiApplication::primaryScreenChanged, &app, screensChanged);
   QObject::connect(QuaySettings::self(), &QuaySettings::BarHeightChanged, &app, placeBar);
   QObject::connect(QuaySettings::self(), &QuaySettings::BarAutoHideChanged, &app, placeBar);
+  QObject::connect(QuaySettings::self(), &QuaySettings::BarReserveSpaceChanged, &app, placeBar);
   updateBar();
 
   // Live reload in dev builds: save any QML file and the dock rebuilds itself.

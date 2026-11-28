@@ -45,6 +45,13 @@ FormCard.FormCardPage {
 
     FormCard.FormHeader { title: "Hiding" }
     FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            text: "Keep the desktop clear of the bar"
+            description: "Desktop icons and maximized windows start below the bar, like macOS. Then \"when maximized\" only hides it for full-screen windows."
+            checked: settings.barReserveSpace
+            onToggled: settings.barReserveSpace = checked
+        }
+        FormCard.FormDelegateSeparator {}
         FormCard.FormComboBoxDelegate {
             text: "Hide the bar"
             model: [

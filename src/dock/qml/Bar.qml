@@ -14,7 +14,7 @@ Item {
     readonly property real barHeight: settings.barHeight
     readonly property string hideMode: settings.barAutoHide
     // Where popups hang from, below the panels that reserve space at the top.
-    readonly property real popupTop: hideMode === "off" ? 0 : barHeight
+    readonly property real popupTop: hideMode === "off" || settings.barReserveSpace ? 0 : barHeight
 
     // ---- the focused app ----
     TaskManager.ActivityInfo { id: activityInfo }
@@ -27,6 +27,7 @@ Item {
     // The focused window's app, found by scanning (cheap: one row per window).
     property string appName: "Desktop"
     property bool activeFills: false
+    property bool activeFull: false
     function updateActive() {
         const R = TaskManager.AbstractTasksModel;
         for (let r = 0; r < tasks.count; ++r) {
@@ -35,12 +36,18 @@ Item {
                 appName = tasks.data(i, R.AppName) || tasks.data(i, Qt.DisplayRole) || "Desktop";
                 globalMenu.setSource(tasks.data(i, R.ApplicationMenuServiceName) || "",
                                      tasks.data(i, R.ApplicationMenuObjectPath) || "");
-                activeFills = tasks.data(i, R.IsMaximized) === true || tasks.data(i, R.IsFullScreen) === true;
+                // Only a window on the bar's own screen counts.
+                const g = tasks.data(i, R.Geometry);
+                const here = g && g.x < Screen.virtualX + bar.screenWidth && g.x + g.width > Screen.virtualX
+                             && g.y < Screen.virtualY + bar.screenHeight && g.y + g.height > Screen.virtualY;
+                activeFull = here && tasks.data(i, R.IsFullScreen) === true;
+                activeFills = here && (tasks.data(i, R.IsMaximized) === true || activeFull);
                 return;
             }
         }
         appName = "Desktop";
         activeFills = false;
+        activeFull = false;
         globalMenu.setSource("", "");
     }
     Connections {
@@ -68,7 +75,9 @@ Item {
     property bool revealHold: false
     readonly property bool hovered: hover.hovered
     readonly property bool holdOpen: hovered || revealHold || bridge.menuOpen || globalMenu.menuOpen || calendarPopup.shown || weatherPopup.shown || ccPopup.shown
-    readonly property bool wantHidden: hideMode === "always" || (hideMode === "dodge" && activeFills && !bridge.showingDesktop)
+    // With the desktop kept clear, maximized windows stop below the bar: only full screen hides it.
+    readonly property bool wantHidden: hideMode === "always"
+        || (hideMode === "dodge" && !bridge.showingDesktop && (settings.barReserveSpace ? activeFull : activeFills))
     readonly property bool shouldHide: wantHidden && !holdOpen
     onShouldHideChanged: {
         if (shouldHide)
