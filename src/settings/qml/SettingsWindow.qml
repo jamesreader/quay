@@ -83,6 +83,8 @@ Kirigami.ApplicationWindow {
         ["Look", "Reflections", "mirror shelf floor"],
         ["Look", "Running indicators", "dots line glow focused active"],
         ["Look", "Separators", "line divider"],
+        ["Look", "Launchpad", "launchpad icon size grid all apps"],
+        ["Bar", "Menus follow the pointer", "global menu window under mouse hover focus"],
         ["Look", "Label style", "names tooltip pill"],
         ["Animation", "Launch bounce", "hop jump height"],
         ["Animation", "Blur Out", "window close open blur strength glow"],

@@ -101,6 +101,20 @@ FormCard.FormCardPage {
         }
         FormCard.FormSwitchDelegate {
             enabled: settings.barShowAppMenu
+            text: "Menus follow the pointer"
+            description: "Show the menus of the window under the pointer, even if it isn't focused. Off: only the focused window's."
+            checked: settings.barMenuFollowsPointer
+            onToggled: settings.barMenuFollowsPointer = checked
+        }
+        FormCard.FormSpinBoxDelegate {
+            enabled: settings.barShowAppMenu && settings.barMenuFollowsPointer
+            label: "Rest on a window this long first (ms), so passing over others on the way to the bar doesn't swap the menus"
+            from: 0; to: 2000; stepSize: 50
+            value: settings.barMenuFollowDelay
+            onValueChanged: settings.barMenuFollowDelay = value
+        }
+        FormCard.FormSwitchDelegate {
+            enabled: settings.barShowAppMenu
             text: "Switch menus by moving along the bar"
             description: "With one menu open, point at another title to open it, like a Mac."
             checked: settings.barMenuHoverSwitch

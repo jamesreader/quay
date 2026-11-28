@@ -140,4 +140,14 @@ FormCard.FormCardPage {
             onActivated: settings.labelStyle = currentValue
         }
     }
+
+    FormCard.FormHeader { title: "Launchpad" }
+    FormCard.FormCard {
+        FormCard.FormSpinBoxDelegate {
+            label: "Icon size (px)"
+            from: 32; to: 192; stepSize: 8
+            value: settings.launchpadIconSize
+            onValueChanged: settings.launchpadIconSize = value
+        }
+    }
 }

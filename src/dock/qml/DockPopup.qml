@@ -34,7 +34,30 @@ Window {
     Component.onCompleted: bridge.setupLayerWindow(popup, "dock", "top", false)
 
     // `cell` is the dock icon; `dock` is the dock's root item (its window is the dock).
+    // Where it was last opened from: re-placed if its size changes while it's showing (the
+    // first open can learn its content's size a moment after it's placed).
+    property var placedCell: null
+    property var placedDock: null
+    onWidthChanged: if (visible && placedCell) place(placedCell, placedDock)
+    onHeightChanged: if (visible && placedCell) place(placedCell, placedDock)
+
     function openFor(cell, dock, key) {
+        placedCell = cell;
+        placedDock = dock;
+        place(cell, dock);
+        ownerKey = key;
+        closing = false;
+        closeAnim.stop();
+        if (!visible) {
+            card.opacity = 0;
+            card.scale = 0.94;
+            visible = true;
+            openAnim.restart();
+        }
+        Qt.callLater(updateBlur);
+    }
+
+    function place(cell, dock) {
         bridge.setLayerScreenLike(popup, dock.Window.window);   // same screen as the dock or bar
         const screenW = dock.screenWidth;
         const screenH = dock.screenHeight;
@@ -72,16 +95,8 @@ Window {
             arrowAt = cy - top - pad;
         }
         bridge.placeLayerWindow(popup, anchors, left, top, right, bottom, exclusive);
-        ownerKey = key;
-        closing = false;
-        closeAnim.stop();
-        if (!visible) {
-            card.opacity = 0;
-            card.scale = 0.94;
-            visible = true;
-            openAnim.restart();
-        }
-        Qt.callLater(updateBlur);
+        if (visible)
+            Qt.callLater(updateBlur);
     }
 
     function dismiss() {

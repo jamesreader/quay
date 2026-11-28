@@ -803,6 +803,7 @@ QMenu* Bridge::buildTaskMenu(const QVariantMap& info) {
   menu->addSeparator();
   const int index = info.value("index", -1).toInt();
   fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
+  menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
   return menu;
 }
 
@@ -903,6 +904,7 @@ QMenu* Bridge::buildItemMenu(const QVariantMap& info) {
   }
   menu->addSeparator();
   fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
+  menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
   return menu;
 }
 
@@ -1183,4 +1185,55 @@ void Bridge::onLauncherEntryUpdate(const QString& appUri, const QVariantMap& pro
   }
   ++badgeRevision_;
   emit badgesChanged();
+}
+
+// ---- Which window is under the pointer (for the bar's menus) --------------------------
+// Only KWin knows where the pointer is over other apps' windows, so a tiny KWin script reports
+// the topmost window under it over D-Bus, whenever that changes.
+void Bridge::setPointerWatch(bool on) {
+  const QString name = QUAY_DEV_BUILD ? "quay-pointer-dev" : "quay-pointer";
+  const QString service = QUAY_DEV_BUILD ? "org.kde.Quay.Dev" : "org.kde.Quay";
+  auto bus = QDBusConnection::sessionBus();
+  auto call = [&](const QString& path, const QString& iface, const QString& method, const QVariantList& args) {
+    auto m = QDBusMessage::createMethodCall("org.kde.KWin", path, iface, method);
+    m.setArguments(args);
+    return bus.call(m, QDBus::Block, 1000);
+  };
+  call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", {name});
+  if (!on) return;
+  const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/quay";
+  QDir().mkpath(dir);
+  const QString file = dir + "/" + name + ".js";
+  QFile f(file);
+  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
+  f.write(QStringLiteral(R"JS(// Written by Quay: tells it which window is under the pointer.
+let last = "";
+function report() {
+    const p = workspace.cursorPos;
+    const order = workspace.stackingOrder;
+    let id = "desktop";
+    for (let i = order.length - 1; i >= 0; --i) {
+        const w = order[i];
+        if (w.minimized || w.deleted || w.hidden) continue;
+        if (!w.onAllDesktops && !w.desktops.some(d => d.id === workspace.currentDesktop.id)) continue;
+        const g = w.frameGeometry;
+        if (p.x < g.x || p.x >= g.x + g.width || p.y < g.y || p.y >= g.y + g.height) continue;
+        if (w.desktopWindow) { id = "desktop"; break; }
+        if (w.dock || w.popupWindow || w.specialWindow || w.outline) { id = "panel"; break; }
+        if (!w.normalWindow && !w.dialog) continue;
+        id = w.internalId.toString();
+        break;
+    }
+    if (id === last) return;
+    last = id;
+    callDBus("%1", "/Quay", "org.kde.Quay", "PointerWindow", id);
+}
+workspace.cursorPosChanged.connect(report);
+)JS").arg(service).toUtf8());
+  f.close();
+  const auto reply = call("/Scripting", "org.kde.kwin.Scripting", "loadScript", {file, name});
+  if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) return;
+  const int id = reply.arguments().first().toInt();
+  if (id < 0) return;
+  call(QString("/Scripting/Script%1").arg(id), "org.kde.kwin.Script", "run", {});
 }

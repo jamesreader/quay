@@ -103,15 +103,19 @@ Window {
 
         GridView {
             id: grid
-            readonly property int columns: Math.max(3, Math.min(8, Math.floor((parent.width * 0.86) / 150)))
-            width: columns * 150
+            // Cells grow with the icon size (72 px icons: 150×140 cells).
+            readonly property int iconSize: settings.launchpadIconSize
+            readonly property int cellW: Math.round(iconSize * 1.5 + 42)
+            readonly property int cellH: iconSize + 68
+            readonly property int columns: Math.max(3, Math.min(14, Math.floor((parent.width * 0.86) / cellW)))
+            width: columns * cellW
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: search.bottom
             anchors.topMargin: 36
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 40
-            cellWidth: 150
-            cellHeight: 140
+            cellWidth: cellW
+            cellHeight: cellH
             clip: true
             model: pad.apps
             keyNavigationWraps: true
@@ -124,23 +128,23 @@ Window {
                 id: tile
                 required property var modelData
                 required property int index
-                width: 150
-                height: 140
+                width: grid.cellW
+                height: grid.cellH
                 scale: area.pressed ? 0.92 : area.containsMouse ? 1.06 : 1
                 Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 Image {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 12
-                    width: 72
-                    height: 72
+                    width: grid.iconSize
+                    height: grid.iconSize
                     source: "image://icon/" + tile.modelData.icon
-                    sourceSize: Qt.size(144, 144)
+                    sourceSize: Qt.size(grid.iconSize * 2, grid.iconSize * 2)
                     smooth: true
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 94
-                    width: 136
+                    y: grid.iconSize + 22
+                    width: grid.cellW - 14
                     horizontalAlignment: Text.AlignHCenter
                     text: tile.modelData.name
                     color: "white"

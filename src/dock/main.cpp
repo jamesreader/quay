@@ -129,6 +129,9 @@ class DBusApi : public QObject {
   Q_SCRIPTABLE void Reveal() { bridge_->command("reveal"); }
   // Opens or closes Launchpad (bind the Meta key to this).
   Q_SCRIPTABLE void ToggleLaunchpad() { bridge_->command("launchpad"); }
+  // From Quay's KWin script: the window under the pointer changed. A window id, or
+  // "desktop" / "panel".
+  Q_SCRIPTABLE void PointerWindow(const QString& id) { bridge_->command("pointer-window", id); }
   // Switches hiding between off and always (like ⌥⌘D on a Mac).
   Q_SCRIPTABLE void ToggleHiding() {
     QuaySettings::setAutoHide(QuaySettings::autoHide() == "off" ? "always" : "off");

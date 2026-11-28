@@ -156,6 +156,8 @@ class Bridge : public QObject, protected QDBusContext {
                                     bool keyboard);
   // "none", "ondemand" or "exclusive" (takes the keyboard while shown, like Launchpad).
   Q_INVOKABLE void setLayerKeyboard(QObject* window, const QString& mode);
+  // Loads (or unloads) a small KWin script that tells Quay which window is under the pointer.
+  Q_INVOKABLE void setPointerWatch(bool on);
   // Puts a layer window on the same screen as another (popups follow the dock).
   Q_INVOKABLE void setLayerScreenLike(QObject* window, QObject* other);
   // [{name, label}] for the Screen settings.

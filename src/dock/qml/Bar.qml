@@ -28,14 +28,71 @@ Item {
     property string appName: "Desktop"
     property bool activeFills: false
     property bool activeFull: false
-    function updateActive() {
+    // The window under the pointer (from Quay's KWin script), once it has rested there.
+    readonly property bool followPointer: settings.barMenuFollowsPointer && settings.barShowAppMenu
+    property string pointerWindow: ""     // a window id; "" = follow the focused window
+    property string pendingWindow: ""
+    property string lastActiveId: ""
+    onFollowPointerChanged: { bridge.setPointerWatch(followPointer); pointerWindow = ""; updateActive(); }
+    Component.onDestruction: bridge.setPointerWatch(false)
+    Timer {
+        id: pointerRest
+        interval: settings.barMenuFollowDelay
+        onTriggered: {
+            if (globalMenu.menuOpen)        // never swap the menus while one is open
+                return;
+            bar.pointerWindow = bar.pendingWindow;
+            bar.updateActive();
+        }
+    }
+    Connections {
+        target: bridge
+        function onDockCommand(name, arg) {
+            if (name !== "pointer-window" || !bar.followPointer)
+                return;
+            // Over the desktop, the bar or another panel: keep what's showing.
+            if (arg === "desktop" || arg === "panel") {
+                pointerRest.stop();
+                return;
+            }
+            bar.pendingWindow = arg;
+            pointerRest.restart();
+        }
+    }
+    function taskWithWindow(id) {
         const R = TaskManager.AbstractTasksModel;
         for (let r = 0; r < tasks.count; ++r) {
             const i = tasks.makeModelIndex(r);
+            const ids = tasks.data(i, R.WinIdList) || [];
+            for (let k = 0; k < ids.length; ++k)
+                if (String(ids[k]) === id)
+                    return i;
+        }
+        return null;
+    }
+    function updateActive() {
+        const R = TaskManager.AbstractTasksModel;
+        // Focusing a window (a click, Alt+Tab) shows its menus until the pointer rests on another.
+        let activeId = "";
+        for (let r = 0; r < tasks.count; ++r) {
+            const i = tasks.makeModelIndex(r);
             if (tasks.data(i, R.IsActive) === true) {
-                appName = tasks.data(i, R.AppName) || tasks.data(i, Qt.DisplayRole) || "Desktop";
-                globalMenu.setSource(tasks.data(i, R.ApplicationMenuServiceName) || "",
-                                     tasks.data(i, R.ApplicationMenuObjectPath) || "");
+                activeId = String((tasks.data(i, R.WinIdList) || [""])[0]);
+                break;
+            }
+        }
+        if (activeId !== lastActiveId) {
+            lastActiveId = activeId;
+            pointerWindow = "";
+        }
+        const pointed = followPointer && pointerWindow !== "" ? taskWithWindow(pointerWindow) : null;
+        for (let r = 0; r < tasks.count; ++r) {
+            const i = tasks.makeModelIndex(r);
+            if (tasks.data(i, R.IsActive) === true) {
+                const m = pointed || i;   // menus and name: the window under the pointer, if any
+                appName = tasks.data(m, R.AppName) || tasks.data(m, Qt.DisplayRole) || "Desktop";
+                globalMenu.setSource(tasks.data(m, R.ApplicationMenuServiceName) || "",
+                                     tasks.data(m, R.ApplicationMenuObjectPath) || "");
                 // Only a window on the bar's own screen counts.
                 const g = tasks.data(i, R.Geometry);
                 const here = g && g.x < Screen.virtualX + bar.screenWidth && g.x + g.width > Screen.virtualX
@@ -44,6 +101,14 @@ Item {
                 activeFills = here && (tasks.data(i, R.IsMaximized) === true || activeFull);
                 return;
             }
+        }
+        if (pointed) {
+            appName = tasks.data(pointed, R.AppName) || tasks.data(pointed, Qt.DisplayRole) || "Desktop";
+            globalMenu.setSource(tasks.data(pointed, R.ApplicationMenuServiceName) || "",
+                                 tasks.data(pointed, R.ApplicationMenuObjectPath) || "");
+            activeFills = false;
+            activeFull = false;
+            return;
         }
         appName = "Desktop";
         activeFills = false;
@@ -134,7 +199,7 @@ Item {
     onHideTChanged: if (hideT < 0.03 || hideT > 0.97) updateBlur()
     onWidthChanged: { updateInput(); updateBlur(); }
     onHeightChanged: { updateInput(); updateBlur(); }
-    Component.onCompleted: { updateInput(); updateBlur(); updateActive(); }
+    Component.onCompleted: { updateInput(); updateBlur(); updateActive(); bridge.setPointerWatch(followPointer); }
 
     HoverHandler { id: hover }
 
