@@ -7,7 +7,7 @@
 
 Written from reading `main` (14e7d88), then building it and running it on the development machine
 (2026-11-27). Numbers marked *(calc)* are arithmetic; everything under "Measured" was
-measured. See [mdf-inventory.md](mdf-inventory.md) for what MDF was doing on the old Windows PC.
+measured.
 
 ## Measured on the development machine
 

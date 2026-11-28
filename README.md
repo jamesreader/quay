@@ -1,10 +1,12 @@
 # Quay
 
-A macOS-style dock and menu bar for KDE Plasma 6 on Wayland. The goal is everything
-MyDockFinder did on Windows, done properly, without the crashes.
+A macOS-style dock, menu bar and Launchpad for KDE Plasma 6 on Wayland. The goal is
+everything MyDockFinder did on Windows, done properly, without the crashes.
 
-**Status:** 0.2, the daily dock on one machine since 2026-11-27 (the development machine: Plasma
-6.6, KWin 6.6, Qt 6.10, NVIDIA). Local repo only.
+![Quay's dock](docs/screenshots/dock-live.png)
+
+**Status:** 0.2, in daily use since 2026-11-27 on Plasma 6.6, KWin 6.6 and Qt 6.10
+(Ubuntu 26.04, NVIDIA). One person's desktop so far: expect rough edges elsewhere.
 
 ## What works
 See [docs/SHOWBOAT-2026-11-27.md](docs/SHOWBOAT-2026-11-27.md) for the tour with screenshots.
@@ -80,7 +82,7 @@ src/settings/    the settings window (QML)
 data/            built-in presets, the icon
 kwin/blurout/    Blur Out KWin effect (scripted effect + GLSL shaders)
 dev/             setup, switch and test scripts
-docs/            MDF inventory, Crystal Dock study, roadmap, screenshots
+docs/            the tour (SHOWBOAT), roadmap, Crystal Dock study, screenshots
 ```
 
 ## License

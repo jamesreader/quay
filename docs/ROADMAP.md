@@ -1,7 +1,6 @@
 # Quay roadmap
 
-The bar to clear is [mdf-inventory.md](mdf-inventory.md): what MyDockFinder actually did on
-the old Windows PC. Measurements and the design choice are in
+The bar to clear is what MyDockFinder did on Windows. Measurements and the design choice are in
 [crystal-dock-study.md](crystal-dock-study.md).
 
 Principles the user has set:
