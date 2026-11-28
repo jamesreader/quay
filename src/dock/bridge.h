@@ -156,6 +156,10 @@ class Bridge : public QObject, protected QDBusContext {
   // Keep the computer awake (no sleep, no screen locking) until turned off or Quay quits.
   Q_INVOKABLE bool keepAwake() const { return awakeCookie_ != 0; }
   Q_INVOKABLE void setKeepAwake(bool on);
+  // Power mode (power-profiles-daemon through PowerDevil): {available, current, choices,
+  // inhibited, degraded}. setPowerProfile returns "" on success, otherwise why it failed.
+  Q_INVOKABLE QVariantMap powerProfile() const;
+  Q_INVOKABLE QString setPowerProfile(const QString& profile);
 
   // ---- Windows ----
   // Only this rectangle of the dock takes pointer input; the rest is click-through.

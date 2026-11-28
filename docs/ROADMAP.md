@@ -57,7 +57,9 @@ Principles the user has set:
   drawer style (newest first, thumbnails; fan has Open in File Manager on top; grid and list
   step into subfolders and scroll). Settings → Items → Folder stacks.
 - **Control centre**: Night Light (KWin's, kwinrc [NightColor] Active with a change notice)
-  and Keep Awake (PowerDevil inhibition held by Quay).
+  and Keep Awake (PowerDevil inhibition held by Quay). Power Mode: Saver / Balanced /
+  Performance through PowerDevil's PowerProfile action; a failed switch says why (on
+  the development machine, CPU boost off in the BIOS blocks it).
 - **System Settings entry**: Workspace → Dock & Top Bar (Quay), an external module that opens
   Quay Settings (installed by deploy.sh).
 - Click feedback (icons darken while pressed) and macOS-style tooltips (pill with a pointer).
@@ -71,7 +73,7 @@ Principles the user has set:
 ## The bar (MDF's "Finder" bar)
 Done 27 Nov: Quay menu, focused app, global menu (click; menus follow the pointer), tray
 (StatusNotifierItem host), control centre (Wi-Fi, Bluetooth, Do Not Disturb, network, Night
-Light, Keep Awake, brightness, sound, now playing), weather, clock and calendar, hiding.
+Light, Keep Awake, power mode, brightness, sound, now playing), weather, clock and calendar, hiding.
 Plasma has no panels left.
 
 ## Next

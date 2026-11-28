@@ -28,11 +28,14 @@ Item {
     // Night light and Keep Awake live outside QML: re-read when the popover shows.
     property var nightLight: ({})
     property bool awake: false
+    property var power: ({})
+    property string powerError: ""
     function refresh() {
         nightLight = bridge.nightLight();
         awake = bridge.keepAwake();
+        power = bridge.powerProfile();
     }
-    onVisibleChanged: if (visible) refresh()
+    onVisibleChanged: if (visible) { powerError = ""; refresh(); }
     Component.onCompleted: refresh()
     Timer {
         id: refreshSoon
@@ -205,6 +208,73 @@ Item {
                     cc.refresh();
                 }
                 onMore: bridge.openSystemSettings("kcm_powerdevilprofilesconfig")
+            }
+        }
+
+        Card {
+            id: powerCard
+            visible: !!cc.power.available
+            readonly property var modes: [["power-saver", "Saver", "battery-profile-powersave"],
+                                          ["balanced", "Balanced", "battery-profile-balanced"],
+                                          ["performance", "Performance", "battery-profile-performance"]]
+            Text {
+                text: "Power Mode"
+                color: "white"
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                MouseArea { anchors.fill: parent; onClicked: bridge.openSystemSettings("kcm_powerdevilprofilesconfig") }
+            }
+            Text {
+                anchors.right: parent.right
+                width: parent.width - 100
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+                font.pixelSize: 11
+                y: 1
+                color: cc.powerError ? "#f0b030" : Qt.rgba(1, 1, 1, 0.55)
+                text: cc.powerError ? "Can't switch: " + cc.powerError
+                      : cc.power.current === "performance" && cc.power.degraded ? "Limited: " + cc.power.degraded
+                      : cc.power.inhibited ? "Performance unavailable" : ""
+            }
+            Row {
+                y: 24
+                spacing: 6
+                Repeater {
+                    model: powerCard.modes.filter(m => (cc.power.choices || []).indexOf(m[0]) >= 0)
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool current: cc.power.current === modelData[0]
+                        width: (column.width - 24 - 12) / 3
+                        height: 50
+                        radius: 9
+                        color: current ? "#2f8cf0" : modeArea.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Image {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 7
+                            width: 18; height: 18
+                            source: "image://icon/" + modelData[2]
+                            sourceSize: Qt.size(36, 36)
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 29
+                            text: modelData[1]
+                            color: "white"
+                            font.pixelSize: 11
+                        }
+                        MouseArea {
+                            id: modeArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: {
+                                if (parent.current) return;
+                                cc.powerError = bridge.setPowerProfile(modelData[0]);
+                                cc.refresh();
+                            }
+                        }
+                    }
+                }
             }
         }
 

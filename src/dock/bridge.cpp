@@ -1324,6 +1324,35 @@ void Bridge::setNightLight(bool on) {
   group.sync();
 }
 
+static QDBusInterface powerProfileInterface() {
+  return QDBusInterface("org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement/Actions/PowerProfile",
+                        "org.kde.Solid.PowerManagement.Actions.PowerProfile");
+}
+
+QVariantMap Bridge::powerProfile() const {
+  QDBusInterface pp = powerProfileInterface();
+  const QDBusReply<QStringList> choices = pp.call("profileChoices");
+  if (!choices.isValid() || choices.value().isEmpty()) return {{"available", false}};
+  const QDBusReply<QString> current = pp.call("currentProfile");
+  const QDBusReply<QString> inhibited = pp.call("performanceInhibitedReason");
+  const QDBusReply<QString> degraded = pp.call("performanceDegradedReason");
+  return {{"available", true},
+          {"choices", choices.value()},
+          {"current", current.value()},
+          {"inhibited", inhibited.value()},
+          {"degraded", degraded.value()}};
+}
+
+QString Bridge::setPowerProfile(const QString& profile) {
+  QDBusInterface pp = powerProfileInterface();
+  const QDBusMessage reply = pp.call("setProfile", profile);
+  if (reply.type() != QDBusMessage::ErrorMessage) return {};
+  const QString why = reply.errorMessage();
+  // power-profiles-daemon can't change the CPU's boost setting when the firmware has it off.
+  if (why.contains("boost")) return QStringLiteral("CPU boost is off in the BIOS");
+  return why.isEmpty() ? QStringLiteral("Couldn't switch") : why;
+}
+
 void Bridge::setKeepAwake(bool on) {
   QDBusInterface agent("org.kde.Solid.PowerManagement.PolicyAgent", "/org/kde/Solid/PowerManagement/PolicyAgent",
                        "org.kde.Solid.PowerManagement.PolicyAgent");
