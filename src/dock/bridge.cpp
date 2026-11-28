@@ -4,6 +4,8 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusReply>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDir>
@@ -30,7 +32,9 @@
 #include <QUrl>
 #include <QWidgetAction>
 
+#include <KConfigGroup>
 #include <KLocalizedQmlContext>
+#include <KSharedConfig>
 #include <KWindowEffects>
 #include <LayerShellQt/Window>
 
@@ -1320,4 +1324,33 @@ void syncLayerPosition(QWindow* win) {
   const int x = left ? sg.x() + m.left() : right ? sg.x() + sg.width() - m.right() - w : sg.x() + (sg.width() - w) / 2;
   const int y = top ? sg.y() + m.top() : bottom ? sg.y() + sg.height() - m.bottom() - h : sg.y() + (sg.height() - h) / 2;
   if (win->position() != QPoint(x, y)) win->setPosition(x, y);
+}
+
+QVariantMap Bridge::nightLight() const {
+  QDBusInterface nl("org.kde.KWin", "/org/kde/KWin/NightLight", "org.kde.KWin.NightLight");
+  if (!nl.isValid()) return {{"available", false}};
+  return {{"available", nl.property("available")},
+          {"enabled", nl.property("enabled")},
+          {"running", nl.property("running")},
+          {"temperature", nl.property("currentTemperature")},
+          {"daylight", nl.property("daylight")}};
+}
+
+void Bridge::setNightLight(bool on) {
+  KConfigGroup group(KSharedConfig::openConfig("kwinrc", KConfig::NoGlobals), "NightColor");
+  group.writeEntry("Active", on, KConfig::Notify | KConfig::Persistent);
+  group.sync();
+}
+
+void Bridge::setKeepAwake(bool on) {
+  QDBusInterface agent("org.kde.Solid.PowerManagement.PolicyAgent", "/org/kde/Solid/PowerManagement/PolicyAgent",
+                       "org.kde.Solid.PowerManagement.PolicyAgent");
+  if (on && awakeCookie_ == 0) {
+    // 1 = sleep, 4 = screen dimming/off and locking. Released if Quay quits.
+    const QDBusReply<uint> reply = agent.call("AddInhibition", 1u | 4u, QString("Quay"), QString("Keep Awake is on"));
+    if (reply.isValid()) awakeCookie_ = reply.value();
+  } else if (!on && awakeCookie_ != 0) {
+    agent.call("ReleaseInhibition", awakeCookie_);
+    awakeCookie_ = 0;
+  }
 }

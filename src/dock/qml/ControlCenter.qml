@@ -25,6 +25,21 @@ Item {
                                 && notifications.notificationsInhibitedUntil > new Date()
     readonly property var player: media.currentPlayer
 
+    // Night light and Keep Awake live outside QML: re-read when the popover shows.
+    property var nightLight: ({})
+    property bool awake: false
+    function refresh() {
+        nightLight = bridge.nightLight();
+        awake = bridge.keepAwake();
+    }
+    onVisibleChanged: if (visible) refresh()
+    Component.onCompleted: refresh()
+    Timer {
+        id: refreshSoon
+        interval: 1500
+        onTriggered: cc.refresh()
+    }
+
     function toggleDnd() {
         if (dnd) {
             notifications.notificationsInhibitedUntil = undefined;
@@ -159,6 +174,37 @@ Item {
                 on: netStatus.activeConnections !== ""
                 onToggled: bridge.openSystemSettings("kcm_networkmanagement")
                 onMore: bridge.openSystemSettings("kcm_networkmanagement")
+            }
+        }
+        Row {
+            spacing: 8
+            Tile {
+                icon: "redshift-status-on"
+                title: "Night Light"
+                subtitle: !cc.nightLight.available ? "Not available"
+                          : !cc.nightLight.enabled ? "Off"
+                          : cc.nightLight.running && cc.nightLight.temperature < 6500 ? "On, " + cc.nightLight.temperature + " K"
+                          : "On at sunset"
+                on: !!cc.nightLight.enabled
+                onToggled: {
+                    const on = !cc.nightLight.enabled;
+                    bridge.setNightLight(on);
+                    // KWin takes a moment to notice: show the new state now, re-read later.
+                    cc.nightLight = Object.assign({}, cc.nightLight, { enabled: on, running: false });
+                    refreshSoon.restart();
+                }
+                onMore: bridge.openSystemSettings("kcm_nightlight")
+            }
+            Tile {
+                icon: "system-suspend-inhibited"
+                title: "Keep Awake"
+                subtitle: cc.awake ? "No sleep or lock" : "Off"
+                on: cc.awake
+                onToggled: {
+                    bridge.setKeepAwake(!cc.awake);
+                    cc.refresh();
+                }
+                onMore: bridge.openSystemSettings("kcm_powerdevilprofilesconfig")
             }
         }
 

@@ -149,6 +149,13 @@ class Bridge : public QObject, protected QDBusContext {
   Q_INVOKABLE void playSound(const QString& name);
   // Opens a page of KDE's System Settings, e.g. "kcm_kwinscreenedges".
   Q_INVOKABLE void openSystemSettings(const QString& module);
+  // Night light (KWin): {available, enabled, running, temperature, daylight}. Turning it on or off
+  // writes kwinrc [NightColor] Active with a change notice, as System Settings does.
+  Q_INVOKABLE QVariantMap nightLight() const;
+  Q_INVOKABLE void setNightLight(bool on);
+  // Keep the computer awake (no sleep, no screen locking) until turned off or Quay quits.
+  Q_INVOKABLE bool keepAwake() const { return awakeCookie_ != 0; }
+  Q_INVOKABLE void setKeepAwake(bool on);
 
   // ---- Windows ----
   // Only this rectangle of the dock takes pointer input; the rest is click-through.
@@ -265,6 +272,7 @@ class Bridge : public QObject, protected QDBusContext {
   qreal restBand_ = 0;
   int iconRevision_ = 0;
   int drawerRevision_ = 0;
+  uint awakeCookie_ = 0;
   QHash<QString, QStringList> drawers() const;
   void saveDrawers(const QHash<QString, QStringList>& drawers, const QStringList& order);
   void askDrawerName(const QString& from, int index);
