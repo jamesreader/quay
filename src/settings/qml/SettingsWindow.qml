@@ -90,6 +90,7 @@ Kirigami.ApplicationWindow {
         ["Animation", "Blur Out", "window close open blur strength glow"],
         ["Animation", "Magic Lamp", "minimize genie"],
         ["Items", "Drawers", "drawer stack fan grid list folder group hover"],
+        ["Items", "Folder stacks", "folder stack downloads files fan sort newest click"],
         ["Items", "Pinned apps and items", "add app separator space folder system shortcut remove order"],
         ["Widgets", "Calendar", "week numbers date"],
         ["Widgets", "Weather", "location city units forecast temperature animation"],

@@ -153,6 +153,19 @@
       <default>400</default>
       <min>0</min><max>3000</max>
     </entry>
+    <entry name="FolderOpensAs" type="String">
+      <label>What clicking a folder on the dock does: stack (its files rise from the dock, in the drawer style) or window (opens it in the file manager)</label>
+      <default>stack</default>
+    </entry>
+    <entry name="FolderSort" type="String">
+      <label>Order of a folder stack: date (newest first), name or kind</label>
+      <default>date</default>
+    </entry>
+    <entry name="FolderStackLimit" type="Int">
+      <label>Most files a folder stack shows</label>
+      <default>30</default>
+      <min>5</min><max>200</max>
+    </entry>
     <entry name="RearrangeMs" type="Int">
       <label>How long icons take to slide into a new place (drag, add, remove)</label>
       <default>240</default>

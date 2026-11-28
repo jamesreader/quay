@@ -114,6 +114,9 @@ class Bridge : public QObject, protected QDBusContext {
   Q_INVOKABLE QStringList drawerNames() const;
   // [{id, name, icon}] for the apps in a drawer, in order.
   Q_INVOKABLE QVariantList drawerApps(const QString& name) const;
+  // A folder stack: the folder's files, sorted by FolderSort, at most FolderStackLimit of them.
+  // Each: {id (path), url, name, icon (theme name), image (file URL for pictures), dir}.
+  Q_INVOKABLE QVariantList folderEntries(const QString& path) const;
   Q_INVOKABLE void setDrawerApps(const QString& name, const QStringList& ids);
   Q_INVOKABLE void addToDrawer(const QString& name, const QString& id);
   Q_INVOKABLE void removeFromDrawer(const QString& name, const QString& id);

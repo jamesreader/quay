@@ -15,6 +15,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QMenu>
+#include <QMimeDatabase>
 #include <QPolygon>
 #include <QScreen>
 #include <QProcess>
@@ -277,6 +278,32 @@ QVariantList Bridge::drawerApps(const QString& name) const {
                        {"name", entry.isValid() ? entry.name : id},
                        {"icon", entry.isValid() ? entry.icon : QString("dialog-question")},
                        {"found", entry.isValid()}};
+  }
+  return out;
+}
+
+QVariantList Bridge::folderEntries(const QString& path) const {
+  QDir dir(path);
+  QDir::SortFlags sort = QDir::DirsFirst | QDir::IgnoreCase;
+  const QString by = QuaySettings::folderSort();
+  if (by == "date") sort = QDir::Time;
+  else if (by == "kind") sort |= QDir::Type;
+  else sort |= QDir::Name;
+  const auto infos = dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot, sort);
+  static const QMimeDatabase mimes;
+  QVariantList out;
+  for (const QFileInfo& fi : infos) {
+    if (out.size() >= QuaySettings::folderStackLimit()) break;
+    const QMimeType mime = mimes.mimeTypeForFile(fi, QMimeDatabase::MatchExtension);
+    const bool picture = fi.isFile() && mime.name().startsWith("image/") && fi.size() < 40 * 1024 * 1024;
+    QString icon = fi.isDir() ? folderIcon(fi.absoluteFilePath()) : mime.iconName();
+    if (!fi.isDir() && !QIcon::hasThemeIcon(icon)) icon = mime.genericIconName();
+    out << QVariantMap{{"id", fi.absoluteFilePath()},
+                       {"url", QUrl::fromLocalFile(fi.absoluteFilePath()).toString()},
+                       {"name", fi.fileName()},
+                       {"icon", icon},
+                       {"image", picture ? QUrl::fromLocalFile(fi.absoluteFilePath()).toString() : QString()},
+                       {"dir", fi.isDir()}};
   }
   return out;
 }
@@ -864,9 +891,19 @@ QMenu* Bridge::buildItemMenu(const QVariantMap& info) {
   } else if (type == "folder") {
     const QString url = info["url"].toString();
     const QString path = id;
-    menu->addAction(QIcon::fromTheme("document-open-folder"), "Open", this, [this, url] { openUrl(url); });
+    menu->addAction(QIcon::fromTheme("document-open-folder"), "Open in File Manager", this, [this, url] { openUrl(url); });
     menu->addAction(QIcon::fromTheme("utilities-terminal"), "Open in Terminal", this,
                     [path] { QProcess::startDetached("konsole", {"--workdir", path}); });
+    menu->addSeparator();
+    QMenu* opens = menu->addMenu(QIcon::fromTheme("view-list-icons"), "Clicking Opens");
+    addChoices(opens, {{"stack", "A Stack of Its Files"}, {"window", "The File Manager"}},
+               QuaySettings::folderOpensAs(), [](const QString& v) { QuaySettings::setFolderOpensAs(v); });
+    QMenu* sortBy = menu->addMenu(QIcon::fromTheme("view-sort"), "Sort Stack By");
+    addChoices(sortBy, {{"date", "Date (Newest First)"}, {"name", "Name"}, {"kind", "Kind"}},
+               QuaySettings::folderSort(), [](const QString& v) { QuaySettings::setFolderSort(v); });
+    QMenu* style = menu->addMenu(QIcon::fromTheme("view-list-details"), "Stack Style");
+    addChoices(style, {{"fan", "Fan"}, {"grid", "Grid"}, {"list", "List"}},
+               QuaySettings::drawerStyle(), [](const QString& v) { QuaySettings::setDrawerStyle(v); });
   }
 
   if (type == "system" || type == "folder" || (type == "widget" && id == "trash")) {

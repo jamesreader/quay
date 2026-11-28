@@ -876,7 +876,7 @@ Item {
                 openPopup(key);
             return;
         }
-        if (s.kind === "drawer") {
+        if (s.kind === "drawer" || (s.kind === "folder" && settings.folderOpensAs === "stack")) {
             if (popupKey === key)
                 closePopups();
             else
@@ -1428,11 +1428,14 @@ Item {
     function openPopup(key) {
         const s = slotByKey(key);
         const cell = cellForKey(key);
-        if (s && cell && s.kind === "drawer") {
+        if (s && cell && (s.kind === "drawer" || s.kind === "folder")) {
             previewPopup.dismiss();
             calendarPopup.dismiss();
             weatherPopup.dismiss();
-            drawerView.name = s.item.id;
+            drawerView.name = s.kind === "drawer" ? s.item.id : s.item.name;
+            drawerView.folder = s.kind === "folder" ? s.item.id : "";
+            drawerView.rootFolder = drawerView.folder;
+            drawerView.revision++;
             drawerPopup.openFor(cell, root, key);
             popupKey = key;
             return;
@@ -1492,7 +1495,7 @@ Item {
         id: drawerPopup
         edge: root.edge
         // The fan stands free above the dock: no card around it.
-        bare: drawerView.style === "fan"
+        bare: drawerView.shape === "fan"
         cardWidth: drawerView.implicitWidth + 28
         cardHeight: drawerView.implicitHeight + 28
         onHoverLeft: leaveGrace.restart()

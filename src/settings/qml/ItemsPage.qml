@@ -424,6 +424,45 @@ FormCard.FormCardPage {
         }
     }
 
+    FormCard.FormHeader { title: "Folder stacks" }
+    FormCard.FormCard {
+        FormCard.FormComboBoxDelegate {
+            text: "Clicking a folder on the dock"
+            description: "A stack shows its files in the drawer style (fan, grid or list, above)."
+            model: [
+                { text: "Opens a stack of its files", value: "stack" },
+                { text: "Opens it in the file manager", value: "window" }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, ["stack", "window"].indexOf(settings.folderOpensAs))
+            onActivated: settings.folderOpensAs = currentValue
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormComboBoxDelegate {
+            enabled: settings.folderOpensAs === "stack"
+            text: "Sort the stack by"
+            model: [
+                { text: "Date, newest first", value: "date" },
+                { text: "Name", value: "name" },
+                { text: "Kind", value: "kind" }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, ["date", "name", "kind"].indexOf(settings.folderSort))
+            onActivated: settings.folderSort = currentValue
+        }
+        SliderRow {
+            enabled: settings.folderOpensAs === "stack"
+            text: "Show at most"
+            from: 5; to: 200; stepSize: 5
+            unit: " files"
+            value: settings.folderStackLimit
+            defaultValue: settings.defaultFolderStackLimitValue
+            onMoved: (v) => settings.folderStackLimit = Math.round(v)
+        }
+    }
+
     FormCard.FormHeader { title: "Quay's own" }
     FormCard.FormCard {
         FormCard.FormSwitchDelegate {

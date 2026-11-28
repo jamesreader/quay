@@ -4,26 +4,56 @@ import QtQuick
 //   fan:  the apps rise from the dock in a leaning stack, names beside them (macOS Stacks)
 //   grid: a card with the apps in rows
 //   list: a card with the apps in a column, names beside them
+// It also shows a folder stack: set `folder` and it lists the folder's files instead (newest
+// first, by default). Grid and list step into subfolders; the fan has "Open in File Manager"
+// on top, like macOS.
 Item {
     id: view
 
     property string name
     property string style: "grid"
     property bool open: false        // the fan rises when this turns on
+    property string folder: ""       // a folder stack's folder ("" for a drawer)
+    property string rootFolder: ""   // the folder on the dock (grid and list can step inside)
+    property int revision: 0         // bump to re-read the folder
     signal launched()
 
-    readonly property var apps: (bridge.drawerRevision, bridge.drawerApps(name))
+    readonly property bool isFolder: folder !== ""
+    readonly property var apps: isFolder
+        ? (revision, folderFan(bridge.folderEntries(folder)))
+        : (bridge.drawerRevision, bridge.drawerApps(name))
+    // The fan shows the newest nine, with "Open in File Manager" as its top blade.
+    function folderFan(list) {
+        if (style !== "fan")
+            return list;
+        return list.slice(0, 9).concat([{ id: folder, url: "file://" + folder, name: "Open in File Manager",
+                              icon: "system-file-manager", image: "", dir: false, action: true }]);
+    }
+    function iconSource(app) {
+        return app.image ? app.image : "image://icon/" + app.icon;
+    }
+    readonly property string title: isFolder ? folder.substring(folder.lastIndexOf("/") + 1) : name
     // A fan taller than ten gets unwieldy: show a grid instead.
     readonly property string shape: style === "fan" && apps.length > 10 ? "grid" : style
     readonly property int cols: Math.max(1, Math.min(5, apps.length))
 
     implicitWidth: shape === "fan" ? 520 : shape === "list" ? 280 : Math.max(260, cols * 96)
+    // Grid and list scroll past this (a big folder would run off the screen).
+    property real maxBodyHeight: 640
+    readonly property real bodyHeight: shape === "list" ? Math.max(1, apps.length) * 46
+                                       : Math.max(1, Math.ceil(apps.length / cols)) * 100
     implicitHeight: shape === "fan" ? Math.max(1, apps.length) * 66 + 30
-                    : shape === "list" ? 34 + Math.max(1, apps.length) * 46
-                    : 34 + Math.max(1, Math.ceil(apps.length / cols)) * 100
+                    : 34 + Math.min(bodyHeight, maxBodyHeight)
 
     function launch(app) {
-        bridge.launchApp(app.id);
+        if (!isFolder) {
+            bridge.launchApp(app.id);
+        } else if (app.dir && shape !== "fan") {
+            folder = app.id;         // step inside
+            return;
+        } else {
+            bridge.openUrl(app.url);
+        }
         view.launched();
     }
 
@@ -31,23 +61,38 @@ Item {
     Text {
         visible: view.shape !== "fan"
         x: 4
-        text: view.name
+        width: parent.width - 130
+        elide: Text.ElideRight
+        text: (view.isFolder && view.folder !== view.rootFolder ? "‹ " : "") + view.title
         color: "white"
         font.pixelSize: 15
         font.weight: Font.DemiBold
+        MouseArea {
+            anchors.fill: parent
+            enabled: view.isFolder && view.folder !== view.rootFolder
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: view.folder = view.folder.substring(0, view.folder.lastIndexOf("/")) || "/"
+        }
     }
     Text {
         visible: view.shape !== "fan"
         anchors.right: parent.right
         anchors.rightMargin: 4
-        text: "Edit…"
+        text: view.isFolder ? "Open in File Manager" : "Edit…"
         color: editArea.containsMouse ? "#9ccfff" : Qt.rgba(1, 1, 1, 0.6)
         font.pixelSize: 12
         MouseArea {
             id: editArea
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: bridge.showSettings("Items:drawer:" + view.name)
+            onClicked: {
+                if (view.isFolder) {
+                    bridge.openUrl("file://" + view.folder);
+                    view.launched();
+                } else {
+                    bridge.showSettings("Items:drawer:" + view.name);
+                }
+            }
         }
     }
     Text {
@@ -56,17 +101,33 @@ Item {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        text: "Empty. Drag an app onto the drawer, or right-click an app → Add to Drawer."
+        text: view.isFolder ? "This folder is empty."
+                            : "Empty. Drag an app onto the drawer, or right-click an app → Add to Drawer."
         color: "white"
         style: Text.Outline
         styleColor: Qt.rgba(0, 0, 0, 0.5)
         font.pixelSize: 12
     }
 
+    Flickable {
+        id: body
+        visible: view.shape !== "fan"
+        y: 34
+        width: parent.width
+        height: parent.height - 34
+        contentHeight: view.bodyHeight
+        clip: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        onVisibleChanged: contentY = 0
+        Connections {
+            target: view
+            function onFolderChanged() { body.contentY = 0; }
+        }
+
     // ---- grid ----
     Grid {
         visible: view.shape === "grid"
-        y: 34
         columns: view.cols
         Repeater {
             model: view.shape === "grid" ? view.apps : []
@@ -85,7 +146,9 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 8
                     width: 56; height: 56
-                    source: "image://icon/" + cell.modelData.icon
+                    source: view.iconSource(cell.modelData)
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: !!cell.modelData.image
                     sourceSize: Qt.size(112, 112)
                     smooth: true
                     scale: gridArea.pressed ? 0.92 : 1
@@ -114,7 +177,6 @@ Item {
     // ---- list ----
     Column {
         visible: view.shape === "list"
-        y: 34
         width: parent.width
         Repeater {
             model: view.shape === "list" ? view.apps : []
@@ -129,7 +191,9 @@ Item {
                     x: 8
                     anchors.verticalCenter: parent.verticalCenter
                     width: 34; height: 34
-                    source: "image://icon/" + row.modelData.icon
+                    source: view.iconSource(row.modelData)
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: !!row.modelData.image
                     sourceSize: Qt.size(68, 68)
                     smooth: true
                 }
@@ -150,6 +214,8 @@ Item {
                 }
             }
         }
+    }
+
     }
 
     // ---- fan: a leaning stack rising out of the dock ----
@@ -187,7 +253,9 @@ Item {
                 id: fanIcon
                 x: view.width / 2 - width / 2 + blade.lean
                 width: 56; height: 56
-                source: "image://icon/" + blade.modelData.icon
+                source: view.iconSource(blade.modelData)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: !!blade.modelData.image
                 sourceSize: Qt.size(112, 112)
                 smooth: true
                 scale: fanArea.containsMouse ? (fanArea.pressed ? 0.94 : 1.1) : 1
@@ -197,13 +265,15 @@ Item {
                 anchors.verticalCenter: fanIcon.verticalCenter
                 anchors.right: fanIcon.left
                 anchors.rightMargin: 8
-                width: fanName.implicitWidth + 18
+                width: fanName.width + 18
                 height: fanName.implicitHeight + 8
                 radius: height / 2
                 color: fanArea.containsMouse ? Qt.rgba(0.18, 0.45, 0.85, 0.92) : Qt.rgba(0.09, 0.09, 0.11, 0.85)
                 Text {
                     id: fanName
                     anchors.centerIn: parent
+                    width: Math.min(implicitWidth, 230)   // long file names shorten in the middle
+                    elide: Text.ElideMiddle
                     text: blade.modelData.name
                     color: "white"
                     font.pixelSize: 12
