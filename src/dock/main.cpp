@@ -41,6 +41,7 @@
 #include <cstdio>
 
 #include "bridge.h"
+#include "corners.h"
 #include "globalmenu.h"
 #include "tray.h"
 #include "controls.h"
@@ -342,6 +343,10 @@ int main(int argc, char** argv) {
   }
 
   SettingsSync sync(configName);
+
+  // Rounded screen corners (the real dock only: the dev build would draw a second set).
+  ScreenCorners* corners = QUAY_DEV_BUILD ? nullptr : new ScreenCorners(&app);
+  Q_UNUSED(corners);
 
   // Quay's top bar: its own layer surface along the top edge, created when switched on.
   QQuickView* barView = nullptr;

@@ -497,4 +497,19 @@
       <max>192</max>
     </entry>
   </group>
+  <group name="Screen">
+    <entry name="RoundedCorners" type="Bool">
+      <label>Round the screens' corners (black corners drawn above everything, like a Mac's display)</label>
+      <default>true</default>
+    </entry>
+    <entry name="CornerRadius" type="Int">
+      <label>How round the screen corners are, in px</label>
+      <default>12</default>
+      <min>2</min><max>48</max>
+    </entry>
+    <entry name="CornerScreens" type="String">
+      <label>Which screens get rounded corners: all or main</label>
+      <default>all</default>
+    </entry>
+  </group>
 </kcfg>

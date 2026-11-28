@@ -30,7 +30,8 @@ add_executable(quay
     src/dock/globalmenu.cpp
     src/dock/tray.cpp
     src/dock/controls.cpp
-    src/dock/kwineffects.cpp)
+    src/dock/kwineffects.cpp
+    src/dock/corners.cpp)
 kconfig_add_kcfg_files(quay GENERATE_MOC src/dock/quaysettings.kcfgc)
 target_include_directories(quay PRIVATE src/dock)
 target_link_libraries(quay

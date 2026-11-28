@@ -150,4 +150,32 @@ FormCard.FormCardPage {
             onValueChanged: settings.launchpadIconSize = value
         }
     }
+
+    FormCard.FormHeader { title: "Screen corners" }
+    FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            text: "Round the screen corners"
+            description: "Black corners drawn above everything, like a Mac's display. Clicks go through."
+            checked: settings.roundedCorners
+            onToggled: settings.roundedCorners = checked
+        }
+        SliderRow {
+            enabled: settings.roundedCorners
+            text: "Radius"
+            from: 2; to: 48; stepSize: 1
+            unit: " px"
+            value: settings.cornerRadius
+            defaultValue: settings.defaultCornerRadiusValue
+            onMoved: (v) => settings.cornerRadius = Math.round(v)
+        }
+        FormCard.FormComboBoxDelegate {
+            enabled: settings.roundedCorners
+            text: "On"
+            model: [ { text: "Every screen", value: "all" }, { text: "The main screen only", value: "main" } ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: settings.cornerScreens === "main" ? 1 : 0
+            onActivated: settings.cornerScreens = currentValue
+        }
+    }
 }

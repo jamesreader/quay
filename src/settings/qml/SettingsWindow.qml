@@ -84,6 +84,7 @@ Kirigami.ApplicationWindow {
         ["Look", "Running indicators", "dots line glow focused active"],
         ["Look", "Separators", "line divider"],
         ["Look", "Launchpad", "launchpad icon size grid all apps"],
+        ["Look", "Screen corners", "rounded screen corners radius display mac"],
         ["Bar", "Menus follow the pointer", "global menu window under mouse hover focus"],
         ["Look", "Label style", "names tooltip pill"],
         ["Animation", "Launch bounce", "hop jump height"],
