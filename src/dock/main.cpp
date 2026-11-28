@@ -42,6 +42,7 @@
 
 #include "bridge.h"
 #include "corners.h"
+#include "zones.h"
 #include "globalmenu.h"
 #include "tray.h"
 #include "controls.h"
@@ -135,6 +136,16 @@ class DBusApi : public QObject {
   // From Quay's KWin script: the window under the pointer changed. A window id, or
   // "desktop" / "panel".
   Q_SCRIPTABLE void PointerWindow(const QString& id) { bridge_->command("pointer-window", id); }
+  // From Quay's zones script (quay-zones.js): a window is being dragged.
+  Q_SCRIPTABLE void ZoneDragStart(const QString& id, const QString& caption, const QString& areas, int x, int y) {
+    if (zones_) zones_->dragStart(id, caption, areas, x, y);
+  }
+  Q_SCRIPTABLE void ZoneDragMove(int x, int y) {
+    if (zones_) zones_->dragMove(x, y);
+  }
+  // Returns "x,y,w,h" for the zone it was let go over, or "".
+  Q_SCRIPTABLE QString ZoneDragEnd(int x, int y) { return zones_ ? zones_->dragEnd(x, y) : QString(); }
+  void setZones(Zones* z) { zones_ = z; }
   // Switches hiding between off and always (like ⌥⌘D on a Mac).
   Q_SCRIPTABLE void ToggleHiding() {
     QuaySettings::setAutoHide(QuaySettings::autoHide() == "off" ? "always" : "off");
@@ -163,6 +174,7 @@ class DBusApi : public QObject {
   }
 
  private:
+  Zones* zones_ = nullptr;
   Bridge* bridge_;
   Presets* presets_;
   QQuickView* view_;
@@ -347,6 +359,9 @@ int main(int argc, char** argv) {
   // Rounded screen corners (the real dock only: the dev build would draw a second set).
   ScreenCorners* corners = QUAY_DEV_BUILD ? nullptr : new ScreenCorners(&app);
   Q_UNUSED(corners);
+  // Window zones (the real dock only, unless QUAY_DEV_ZONES is set for testing).
+  Zones* zones = (!QUAY_DEV_BUILD || qEnvironmentVariableIsSet("QUAY_DEV_ZONES")) ? new Zones(view.engine(), &app) : nullptr;
+  view.rootContext()->setContextProperty("zones", zones);
 
   // Quay's top bar: its own layer surface along the top edge, created when switched on.
   QQuickView* barView = nullptr;
@@ -453,6 +468,7 @@ int main(int argc, char** argv) {
   }
 
   DBusApi api(&bridge, &presets, &view);
+  api.setZones(zones);
   bus.registerObject("/Quay", &api, QDBusConnection::ExportScriptableSlots);
   bus.registerService(kServiceName);
 

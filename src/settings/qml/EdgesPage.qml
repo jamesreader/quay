@@ -65,6 +65,47 @@ FormCard.FormCardPage {
     property real centerSnap: kwin.value("Windows", "CenterSnapZone", 0)
     property bool snapOverlapOnly: kwin.value("Windows", "SnapOnlyWhenOverlapping", false)
 
+    FormCard.FormHeader { title: "Window zones" }
+    FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            text: "Drag a window to the top for zone layouts"
+            description: "A shelf of layouts drops down; let go over a zone and the window fills it. (KWin's maximize-at-the-top is turned off while this is on.)"
+            checked: settings.zonesEnabled
+            onToggled: settings.zonesEnabled = checked
+        }
+        FormCard.FormSwitchDelegate {
+            enabled: settings.zonesEnabled
+            text: "Pull down to open a layout full size"
+            description: "Rest on a layout, then pull down out of the shelf: its zones fill the screen, so you can drop anywhere."
+            checked: settings.zoneUnfold
+            onToggled: settings.zoneUnfold = checked
+        }
+        FormCard.FormSwitchDelegate {
+            enabled: settings.zonesEnabled && settings.zoneUnfold
+            text: "Span zones at their borders"
+            description: "In a full-size layout, let go near the border between zones and the window covers both."
+            checked: settings.zoneSpan
+            onToggled: settings.zoneSpan = checked
+        }
+        FormCard.FormSwitchDelegate {
+            enabled: settings.zonesEnabled
+            text: "Snap Assist"
+            description: "After a snap, pick windows for the zones left over (live thumbnails)."
+            checked: settings.zoneSnapAssist
+            onToggled: settings.zoneSnapAssist = checked
+        }
+        SliderRow {
+            enabled: settings.zonesEnabled
+            text: "Gap between windows"
+            from: 0; to: 48; stepSize: 1
+            unit: " px"
+            zeroText: "none"
+            value: settings.zoneGap
+            defaultValue: settings.defaultZoneGapValue
+            onMoved: (v) => settings.zoneGap = Math.round(v)
+        }
+    }
+
     FormCard.FormHeader { title: "Window snapping" }
     FormCard.FormCard {
         FormCard.FormTextDelegate {

@@ -84,6 +84,10 @@
   </group>
 
   <group name="Migrations">
+    <entry name="ZonesTopEdgeWas" type="String">
+      <label>KWin's [Windows] ElectricBorderMaximize before zones took the top edge ("" = not taken)</label>
+      <default></default>
+    </entry>
     <entry name="AddedWidgets" type="Bool">
       <label>The calendar, weather and trash were added to an existing dock once</label>
       <default>false</default>
@@ -510,6 +514,29 @@
     <entry name="CornerScreens" type="String">
       <label>Which screens get rounded corners: all or main</label>
       <default>all</default>
+    </entry>
+  </group>
+  <group name="Zones">
+    <entry name="ZonesEnabled" type="Bool">
+      <label>Window zones: drag a window to the top of a screen for a shelf of layouts</label>
+      <default>true</default>
+    </entry>
+    <entry name="ZoneGap" type="Int">
+      <label>Space between zones and around them, in px</label>
+      <default>8</default>
+      <min>0</min><max>48</max>
+    </entry>
+    <entry name="ZoneUnfold" type="Bool">
+      <label>Pull down out of the shelf to open a layout full size</label>
+      <default>true</default>
+    </entry>
+    <entry name="ZoneSpan" type="Bool">
+      <label>In a full-size layout, near the border between zones the window spans both</label>
+      <default>true</default>
+    </entry>
+    <entry name="ZoneSnapAssist" type="Bool">
+      <label>After a snap, offer your other windows for the zones left over</label>
+      <default>true</default>
     </entry>
   </group>
 </kcfg>

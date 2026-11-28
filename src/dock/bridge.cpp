@@ -45,6 +45,7 @@
 #include "kwineffects.h"
 #include "quaysettings.h"
 #include "support.h"
+#include "zones.h"
 
 QPixmap IconProvider::requestPixmap(const QString& id, QSize* size, const QSize& requestedSize) {
   const QSize want = requestedSize.isValid() ? requestedSize : QSize(256, 256);
@@ -1221,20 +1222,7 @@ void Bridge::onLauncherEntryUpdate(const QString& appUri, const QVariantMap& pro
 void Bridge::setPointerWatch(bool on) {
   const QString name = QUAY_DEV_BUILD ? "quay-pointer-dev" : "quay-pointer";
   const QString service = QUAY_DEV_BUILD ? "org.kde.Quay.Dev" : "org.kde.Quay";
-  auto bus = QDBusConnection::sessionBus();
-  auto call = [&](const QString& path, const QString& iface, const QString& method, const QVariantList& args) {
-    auto m = QDBusMessage::createMethodCall("org.kde.KWin", path, iface, method);
-    m.setArguments(args);
-    return bus.call(m, QDBus::Block, 1000);
-  };
-  call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", {name});
-  if (!on) return;
-  const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/quay";
-  QDir().mkpath(dir);
-  const QString file = dir + "/" + name + ".js";
-  QFile f(file);
-  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
-  f.write(QStringLiteral(R"JS(// Written by Quay: tells it which window is under the pointer.
+  loadKWinScript(name, on ? QStringLiteral(R"JS(// Written by Quay: tells it which window is under the pointer.
 let last = "";
 function report() {
     const p = workspace.cursorPos;
@@ -1257,13 +1245,7 @@ function report() {
     callDBus("%1", "/Quay", "org.kde.Quay", "PointerWindow", id);
 }
 workspace.cursorPosChanged.connect(report);
-)JS").arg(service).toUtf8());
-  f.close();
-  const auto reply = call("/Scripting", "org.kde.kwin.Scripting", "loadScript", {file, name});
-  if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) return;
-  const int id = reply.arguments().first().toInt();
-  if (id < 0) return;
-  call(QString("/Scripting/Script%1").arg(id), "org.kde.kwin.Script", "run", {});
+)JS").arg(service) : QString());
 }
 
 // "Add to Drawer ▸": each drawer, then New Drawer…
