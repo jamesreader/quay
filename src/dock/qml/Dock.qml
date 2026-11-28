@@ -1161,6 +1161,43 @@ Item {
         drop.accept(Qt.CopyAction);
         extDone();
     }
+    // An app dragged out of Launchpad (screen coordinates): near the dock it opens a gap where
+    // it would land, or picks the drawer under it, just like a file dragged in from elsewhere.
+    function launchpadDrag(id, sx, sy, near) {
+        if (!near) {
+            if (extDragActive)
+                extDone();
+            return;
+        }
+        if (!extDragActive) {
+            extDragActive = true;
+            extUrls = ["applications:" + id + ".desktop"];
+            if (autoHidden)
+                slideIn();
+        }
+        const ox = edge === "right" ? screenWidth - width : 0;
+        const oy = screenHeight - height;
+        // Along the dock: the pointer. Across it: just inside, so the dock tracks it from above.
+        const x = edge === "left" ? 10 : edge === "right" ? width - 10 : sx - ox;
+        const y = vertical ? sy - oy : height - 10;
+        extMove(x, y);
+    }
+    function launchpadDrop(id, near) {
+        if (!near || !extDragActive) {
+            extDone();
+            return;
+        }
+        const target = slotByKey(extTargetKey);
+        if (target && target.kind === "drawer") {
+            bridge.addToDrawer(target.item.id, id);
+            hop(target.key);
+        } else if (gapIndex >= 0) {
+            bridge.insertItem(configIndexForInsert(gapIndex), id);   // moves it if already there
+        } else {
+            bridge.setPinned(id, true);
+        }
+        extDone();
+    }
     function extDone() {
         extDragActive = false;
         extTargetKey = "";
@@ -1505,6 +1542,9 @@ Item {
     Launchpad {
         id: launchpad
         dockWindow: root.Window.window
+        dockEdge: root.edge
+        onAppDragged: (id, sx, sy, near) => root.launchpadDrag(id, sx, sy, near)
+        onAppDropped: (id, near) => root.launchpadDrop(id, near)
     }
 
     FxOverlay {

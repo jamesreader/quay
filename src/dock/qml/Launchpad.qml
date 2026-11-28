@@ -9,6 +9,9 @@ Window {
     property var catalog: []
     property bool open: false
     property var dockWindow     // opens on the dock's screen, at that screen's size
+    property string dockEdge: "bottom"
+    signal appDragged(string id, real x, real y, bool near)   // screen coordinates
+    signal appDropped(string id, bool near)
     readonly property var apps: {
         const q = search.text.trim().toLowerCase();
         if (q === "")
@@ -65,7 +68,10 @@ Window {
     readonly property bool dragging: dragApp !== null
     readonly property real dropZone: Math.max(140, height * 0.12)
     property point dragAt: Qt.point(0, 0)
-    readonly property bool overDock: dragging && dragAt.y > height - dropZone
+    readonly property bool overDock: dragging && (dockEdge === "left" ? dragAt.x < dropZone
+                                                  : dockEdge === "right" ? dragAt.x > width - dropZone
+                                                  : dragAt.y > height - dropZone)
+    onDragAtChanged: if (dragging) appDragged(dragApp.id, dragAt.x, dragAt.y, overDock)
     function startDrag(app, at) {
         dragApp = app;
         dragAt = at;
@@ -77,8 +83,8 @@ Window {
             return;
         const app = dragApp, drop = overDock;
         dragApp = null;
+        appDropped(app.id, drop);   // the dock puts it where it was dropped
         if (drop) {
-            bridge.setPinned(app.id, true);
             close();
         } else {
             bridge.setWindowBlur(pad, 0, 0, width, height, 0);
@@ -239,7 +245,7 @@ Window {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 8
-            text: pad.overDock ? "Release to keep it in the dock" : "Drop on the dock to keep it there"
+            text: pad.overDock ? "Release to drop it here (or onto a drawer)" : "Drop on the dock to keep it there"
             color: "white"
             font.pixelSize: 15
             font.weight: Font.DemiBold
