@@ -665,14 +665,13 @@ Item {
         return x + k * falloffIntegral(x - pointer);
     }
 
-    readonly property string hoveredKey: {
-        if (!hovering && !dragActive && !extDragActive)
-            return "";
+    readonly property string hoveredKey: hovering || dragActive || extDragActive ? keyAt(pointer) : ""
+    function keyAt(p) {
         for (const s of slotList) {
             const sh = shown[s.key];
             if (!sh || s.kind === "gap")
                 continue;
-            if (pointer >= sh.start - spacing / 2 && pointer < sh.start + sh.size + spacing / 2)
+            if (p >= sh.start - spacing / 2 && p < sh.start + sh.size + spacing / 2)
                 return s.key;
         }
         return "";
@@ -704,7 +703,21 @@ Item {
         const band = hovering ? zoomBand : restBand;
         const inside = along >= a && along <= b && fromEdge >= -2 && fromEdge <= band;
         if (inside) {
-            pointer = along - s0;
+            const p = along - s0;
+            aimPoint = Qt.point((edge === "right" ? screenWidth - width : 0) + mx, screenHeight - height + my);
+            if (hovering && popupKey !== "" && !dragActive && keyAt(p) !== popupKey && aimsAtPopup()) {
+                // Heading for the open popup: the dock holds still (see aimsAtPopup).
+                if (!aimTimer.running || fromEdge > aimFromEdge + 1)
+                    aimTimer.restart();
+                aimFromEdge = fromEdge;
+                aimPending = p;
+                return;
+            }
+            aimTimer.stop();
+            aimFromEdge = fromEdge;
+            pointer = p;
+            if (popupKey !== "" && hoveredKey === popupKey)
+                aimApex = aimPoint;
             if (!hovering)
                 enter();
         } else if (hovering) {
@@ -1400,6 +1413,41 @@ Item {
     function popupCapable(s) {
         return s && s.kind === "widget" && (s.item.id === "weather" || s.item.id === "calendar");
     }
+    // ---- Heading for an open popup ----
+    // Going from an icon up to its popup (a drawer's stack, window previews) usually drifts
+    // over a neighbouring icon on the way, which would magnify it and switch or close the
+    // popup. While the pointer stays inside the triangle from where it left the icon to the
+    // near edge of the popup, the dock holds still instead. Stopping short (no progress
+    // outwards for a moment) lets it catch up.
+    property point aimPoint: Qt.point(0, 0)   // the pointer, in screen coordinates
+    property point aimApex: Qt.point(0, 0)    // where it was last on the popup's own icon
+    property real aimFromEdge: 0
+    property real aimPending: 0               // where the pointer is along the dock while held
+    function openPopupItem() {
+        return [drawerPopup, previewPopup, calendarPopup, weatherPopup].find(p => p.shown) || null;
+    }
+    function aimsAtPopup() {
+        const p = openPopupItem();
+        if (!p || p.cardRect.width <= 0)
+            return false;
+        const r = p.cardRect, m = 24;   // a little extra width on each side of the near edge
+        let b, c;
+        if (edge === "bottom") { b = Qt.point(r.x - m, r.y + r.height); c = Qt.point(r.x + r.width + m, r.y + r.height); }
+        else if (edge === "left") { b = Qt.point(r.x, r.y - m); c = Qt.point(r.x, r.y + r.height + m); }
+        else if (edge === "right") { b = Qt.point(r.x + r.width, r.y - m); c = Qt.point(r.x + r.width, r.y + r.height + m); }
+        else return false;
+        const a = aimApex, q = aimPoint;
+        const cross = (o, u, v) => (u.x - o.x) * (v.y - o.y) - (u.y - o.y) * (v.x - o.x);
+        const d1 = cross(a, b, q), d2 = cross(b, c, q), d3 = cross(c, a, q);
+        const neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+        return !(neg && pos);
+    }
+    Timer {
+        id: aimTimer
+        interval: 250
+        onTriggered: if (!root.popupHovered && root.hovering) root.pointer = root.aimPending
+    }
+
     onHoveredKeyChanged: {
         if (dragActive || extDragActive)
             return;
@@ -1438,6 +1486,7 @@ Item {
             drawerView.revision++;
             drawerPopup.openFor(cell, root, key);
             popupKey = key;
+            aimApex = aimPoint;
             return;
         }
         drawerPopup.dismiss();
@@ -1447,6 +1496,7 @@ Item {
             previewWindows = windowsFor(s.row);
             previewPopup.openFor(cell, root, key);
             popupKey = key;
+            aimApex = aimPoint;
             return;
         }
         previewPopup.dismiss();
@@ -1460,6 +1510,7 @@ Item {
         popupKey = key;
     }
     function closePopups() {
+        aimTimer.stop();
         drawerPopup.dismiss();
         previewPopup.dismiss();
         calendarPopup.dismiss();
@@ -1608,7 +1659,8 @@ Item {
             for (const s of slotList)
                 console.log("quay slot", s.key, s.kind, "index", s.index, "at", Math.round(shown[s.key] ? shown[s.key].start : -1));
             console.log("quay state: hidden", autoHidden, "hideT", hideT.toFixed(2), "overlap", overlapAny, overlapActive,
-                        "hovering", hovering, "popup", popupKey, "s0", s0.toFixed(1), "length", restLength.toFixed(1),
+                        "hovering", hovering, "hovered", hoveredKey, "pointer", Math.round(pointer),
+                        "aim", aimTimer.running, "popup", popupKey, "s0", s0.toFixed(1), "length", restLength.toFixed(1),
                         "style", stage.style, "stage", stage.opacity.toFixed(2), "content", content.opacity.toFixed(2),
                         "ghost", settings.ghostOpacity);
             console.log("quay overlap rect", JSON.stringify(overlapRect), "windows:", JSON.stringify(overlapNames));

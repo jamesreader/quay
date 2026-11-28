@@ -23,6 +23,9 @@ Window {
     readonly property real arrow: 9
     property real arrowAt: cardWidth / 2   // along the card's edge facing the dock
 
+    // The card's rectangle on screen (logical), for the dock's "heading for the popup" check.
+    property rect cardRect: Qt.rect(0, 0, 0, 0)
+
     signal hoverLeft()
 
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
@@ -95,6 +98,9 @@ Window {
             arrowAt = cy - top - pad;
         }
         bridge.placeLayerWindow(popup, anchors, left, top, right, bottom, exclusive);
+        const wx = edge === "right" ? screenW - right - width : left;
+        const wy = edge === "bottom" ? screenH - bottom - height : top;
+        cardRect = Qt.rect(wx + pad, wy + pad, cardWidth, cardHeight);
         if (visible)
             Qt.callLater(updateBlur);
     }
