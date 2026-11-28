@@ -210,6 +210,7 @@ void Tray::activate(const QString& key, QObject* window, qreal x, qreal y) {
     return;
   }
   auto* win = qobject_cast<QWindow*>(window);
+  if (win) syncLayerPosition(win);
   const QPoint g = win ? win->mapToGlobal(QPoint(qRound(x), qRound(y))) : QPoint();
   auto m = QDBusMessage::createMethodCall(it.service, it.path, kItem, "Activate");
   m << g.x() << g.y();
@@ -233,6 +234,7 @@ void Tray::contextMenu(const QString& key, QObject* window, qreal x, qreal y) {
     menus_->popupMenu(it.service, menuPath, win, x, y);
     return;
   }
+  if (win) syncLayerPosition(win);
   const QPoint g = win ? win->mapToGlobal(QPoint(qRound(x), qRound(y))) : QPoint();
   auto m = QDBusMessage::createMethodCall(it.service, it.path, kItem, "ContextMenu");
   m << g.x() << g.y();

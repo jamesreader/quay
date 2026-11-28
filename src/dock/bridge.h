@@ -56,6 +56,12 @@ class IconProvider : public QQuickImageProvider {
   const IconStore* store_;
 };
 
+// A layer-shell window's real place on the desktop, worked out from its anchors, margins and
+// screen. Qt can't know it (Wayland doesn't say), so it assumes the screen's corner, and menus
+// it opens then land in the wrong place, worst of all nested submenus. Call before a popup.
+class QWindow;
+void syncLayerPosition(QWindow* win);
+
 class Bridge : public QObject, protected QDBusContext {
   Q_OBJECT
   // Pinned apps, as file:// URLs of their .desktop files, for TasksModel.launcherList.

@@ -678,6 +678,7 @@ void Bridge::showBarMenu(QObject* window, qreal x, qreal y) {
   });
   menuOpen_ = true;
   emit menuOpenChanged();
+  syncLayerPosition(win);
   menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
 }
 
@@ -705,6 +706,7 @@ void Bridge::popup(QMenu* menu, qreal x, qreal y) {
   });
   menuOpen_ = true;
   emit menuOpenChanged();
+  syncLayerPosition(view_);
   menu->popup(view_->mapToGlobal(QPoint(qRound(x), qRound(y))));
 }
 
@@ -1265,5 +1267,20 @@ void Bridge::showAppMenu(QObject* window, const QString& id, qreal x, qreal y) {
   addDrawerMenu(menu, id);
   menu->winId();
   menu->windowHandle()->setTransientParent(win);
+  syncLayerPosition(win);
   menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
+}
+
+void syncLayerPosition(QWindow* win) {
+  if (!win || !win->screen()) return;
+  auto* l = LayerShellQt::Window::get(win);
+  const auto a = l->anchors();
+  const QMargins m = l->margins();
+  const QRect sg = win->screen()->geometry();
+  const int w = win->width(), h = win->height();
+  const bool left = a.testFlag(LayerShellQt::Window::AnchorLeft), right = a.testFlag(LayerShellQt::Window::AnchorRight);
+  const bool top = a.testFlag(LayerShellQt::Window::AnchorTop), bottom = a.testFlag(LayerShellQt::Window::AnchorBottom);
+  const int x = left ? sg.x() + m.left() : right ? sg.x() + sg.width() - m.right() - w : sg.x() + (sg.width() - w) / 2;
+  const int y = top ? sg.y() + m.top() : bottom ? sg.y() + sg.height() - m.bottom() - h : sg.y() + (sg.height() - h) / 2;
+  if (win->position() != QPoint(x, y)) win->setPosition(x, y);
 }

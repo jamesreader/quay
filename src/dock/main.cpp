@@ -177,6 +177,10 @@ int main(int argc, char** argv) {
     return QIcon(QString::fromLocal8Bit(argv[2])).pixmap(size, size).save(QString::fromLocal8Bit(argv[3])) ? 0 : 1;
   }
 
+  // Let Quay tell Qt where its layer-shell windows really are (syncLayerPosition). Without
+  // this, Qt pins every window to its screen's corner, and menus (nested submenus above all)
+  // get placed as if the dock were at the top of the screen.
+  qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
   QApplication app(argc, argv);
   app.setApplicationName(QUAY_DEV_BUILD ? "quay-dev" : "quay");
   app.setApplicationDisplayName("Quay");

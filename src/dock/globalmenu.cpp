@@ -1,4 +1,5 @@
 #include "globalmenu.h"
+#include "bridge.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -193,6 +194,7 @@ void GlobalMenu::open(int index, QObject* window, qreal x, qreal y) {
   barWindow_ = win;
   menu->installEventFilter(this);
   emit menuOpenChanged();
+  syncLayerPosition(win);
   menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
 }
 
@@ -223,6 +225,7 @@ void GlobalMenu::popupMenu(const QString& service, const QString& path, QWindow*
   openIndex_ = -1;
   barWindow_ = nullptr;
   emit menuOpenChanged();
+  syncLayerPosition(win);
   menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
 }
 
