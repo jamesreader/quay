@@ -171,6 +171,8 @@ class Bridge : public QObject, protected QDBusContext {
   Q_INVOKABLE void setWindowInput(QObject* window, qreal x, qreal y, qreal w, qreal h);
   // The bar's Quay menu.
   Q_INVOKABLE void showBarMenu(QObject* window, qreal x, qreal y);
+  // Launchpad's right-click menu for an app: Open, Add to / Remove from Dock, Add to Drawer.
+  Q_INVOKABLE void showAppMenu(QObject* window, const QString& id, qreal x, qreal y);
   // The dock tells C++ how thick its surface must be and how much space to reserve.
   Q_INVOKABLE void setDockMetrics(qreal thickness, qreal restBand);
   // Saves a window's current frame as a PNG (for tests).
@@ -223,6 +225,7 @@ class Bridge : public QObject, protected QDBusContext {
  private:
   QMenu* buildTaskMenu(const QVariantMap& info);
   QMenu* buildItemMenu(const QVariantMap& info);
+  void addDrawerMenu(QMenu* menu, const QString& id);
   QMenu* buildDockMenu(int insertIndex);
   void fillDockMenu(QMenu* menu, int insertIndex);
   void addToDockMenu(QMenu* menu, int insertIndex);

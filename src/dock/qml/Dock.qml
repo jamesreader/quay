@@ -566,6 +566,8 @@ Item {
             reveal(2500);
         else if (name === "launchpad")
             launchpad.toggle();
+        else if (name === "launchpad-close")
+            launchpad.close();
         else if (name === "weather-refresh")
             weatherData.refresh();
         else if (name === "show-popup")

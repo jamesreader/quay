@@ -767,26 +767,7 @@ QMenu* Bridge::buildTaskMenu(const QVariantMap& info) {
   if (!id.isEmpty()) {
     addToggle(menu, "window-pin", "Keep in Dock", isPinned(id), [this, id](bool on) { setPinned(id, on); });
   }
-  if (!id.isEmpty()) {
-    QMenu* drawerMenu = menu->addMenu(QIcon::fromTheme("folder-open"), "Add to Drawer");
-    for (const auto& name : drawerNames()) {
-      auto* a = drawerMenu->addAction(name, this, [this, name, id] { addToDrawer(name, id); });
-      a->setEnabled(!drawers().value(name).contains(id));
-    }
-    if (!drawerNames().isEmpty()) drawerMenu->addSeparator();
-    drawerMenu->addAction(QIcon::fromTheme("list-add"), "New Drawer…", this, [this, id] {
-      auto* dialog = new QInputDialog;
-      dialog->setWindowTitle("New Drawer");
-      dialog->setLabelText("A drawer holds a group of apps. Name it:");
-      dialog->setTextValue("Apps");
-      dialog->setAttribute(Qt::WA_DeleteOnClose);
-      connect(dialog, &QInputDialog::textValueSelected, this, [this, id](const QString& name) {
-        createDrawer(name, -1);
-        addToDrawer(name.trimmed(), id);
-      });
-      dialog->open();
-    });
-  }
+  if (!id.isEmpty()) addDrawerMenu(menu, id);
   const QString iconKey = info.value("key").toString().section('#', 0, 0);
   if (!iconKey.isEmpty() && !iconKey.startsWith("row")) {
     menu->addAction(QIcon::fromTheme("preferences-desktop-icons"), "Change Icon…", this,
@@ -1240,4 +1221,49 @@ workspace.cursorPosChanged.connect(report);
   const int id = reply.arguments().first().toInt();
   if (id < 0) return;
   call(QString("/Scripting/Script%1").arg(id), "org.kde.kwin.Script", "run", {});
+}
+
+// "Add to Drawer ▸": each drawer, then New Drawer…
+void Bridge::addDrawerMenu(QMenu* menu, const QString& id) {
+  QMenu* drawerMenu = menu->addMenu(QIcon::fromTheme("folder-open"), "Add to Drawer");
+  for (const auto& name : drawerNames()) {
+    auto* a = drawerMenu->addAction(name, this, [this, name, id] { addToDrawer(name, id); });
+    a->setEnabled(!drawers().value(name).contains(id));
+  }
+  if (!drawerNames().isEmpty()) drawerMenu->addSeparator();
+  drawerMenu->addAction(QIcon::fromTheme("list-add"), "New Drawer…", this, [this, id] {
+    auto* dialog = new QInputDialog;
+    dialog->setWindowTitle("New Drawer");
+    dialog->setLabelText("A drawer holds a group of apps. Name it:");
+    dialog->setTextValue("Apps");
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &QInputDialog::textValueSelected, this, [this, id](const QString& name) {
+      createDrawer(name, -1);
+      addToDrawer(name.trimmed(), id);
+    });
+    dialog->open();
+  });
+}
+
+// Right-click on an app in Launchpad.
+void Bridge::showAppMenu(QObject* window, const QString& id, qreal x, qreal y) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win || id.isEmpty()) return;
+  const DesktopEntry entry = findDesktopEntry(id);
+  auto* menu = new QMenu;
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  menu->addSection(QIcon::fromTheme(entry.icon), entry.name.isEmpty() ? id : entry.name);
+  menu->addAction(QIcon::fromTheme("system-run"), "Open", this, [this, id] {
+    launchApp(id);
+    command("launchpad-close");
+  });
+  menu->addSeparator();
+  if (isPinned(id))
+    menu->addAction(QIcon::fromTheme("list-remove"), "Remove from Dock", this, [this, id] { setPinned(id, false); });
+  else
+    menu->addAction(QIcon::fromTheme("list-add"), "Add to Dock", this, [this, id] { setPinned(id, true); });
+  addDrawerMenu(menu, id);
+  menu->winId();
+  menu->windowHandle()->setTransientParent(win);
+  menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
 }

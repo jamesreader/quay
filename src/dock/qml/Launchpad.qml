@@ -59,6 +59,32 @@ Window {
         close();
     }
 
+    // Drag an app out: Launchpad turns see-through so the dock shows, and dropping it near
+    // the bottom of the screen (on the dock) keeps it in the dock.
+    property var dragApp: null
+    readonly property bool dragging: dragApp !== null
+    readonly property real dropZone: Math.max(140, height * 0.12)
+    property point dragAt: Qt.point(0, 0)
+    readonly property bool overDock: dragging && dragAt.y > height - dropZone
+    function startDrag(app, at) {
+        dragApp = app;
+        dragAt = at;
+        bridge.setWindowBlur(pad, 0, 0, 0, 0, 0);
+        bridge.command("reveal");   // bring an auto-hidden dock up to drop on
+    }
+    function endDrag() {
+        if (!dragging)
+            return;
+        const app = dragApp, drop = overDock;
+        dragApp = null;
+        if (drop) {
+            bridge.setPinned(app.id, true);
+            close();
+        } else {
+            bridge.setWindowBlur(pad, 0, 0, width, height, 0);
+        }
+    }
+
     ParallelAnimation {
         id: openAnim
         NumberAnimation { target: stage; property: "opacity"; to: 1; duration: 220; easing.type: Easing.OutCubic }
@@ -81,7 +107,8 @@ Window {
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0.05, 0.06, 0.09, 0.55)
+            color: Qt.rgba(0.05, 0.06, 0.09, pad.dragging ? 0 : 0.55)
+            Behavior on color { ColorAnimation { duration: 160 } }
         }
         MouseArea {  // a click on empty space closes it
             anchors.fill: parent
@@ -103,6 +130,8 @@ Window {
 
         GridView {
             id: grid
+            opacity: pad.dragging ? 0.12 : 1
+            Behavior on opacity { NumberAnimation { duration: 160 } }
             // Cells grow with the icon size (72 px icons: 150×140 cells).
             readonly property int iconSize: settings.launchpadIconSize
             readonly property int cellW: Math.round(iconSize * 1.5 + 42)
@@ -157,7 +186,32 @@ Window {
                     id: area
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: pad.launch(tile.modelData)
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    property point pressAt
+                    property bool dragged: false     // a drag isn't a click
+                    preventStealing: true            // the grid mustn't turn a drag into a scroll
+                    onCanceled: if (pad.dragging) pad.endDrag()
+                    onPressed: (m) => { pressAt = Qt.point(m.x, m.y); dragged = false; }
+                    onPositionChanged: (m) => {
+                        if (!(m.buttons & Qt.LeftButton))
+                            return;
+                        const p = mapToItem(pad.contentItem, m.x, m.y);
+                        if (pad.dragging)
+                            pad.dragAt = p;
+                        else if (Math.hypot(m.x - pressAt.x, m.y - pressAt.y) > 12) {
+                            dragged = true;
+                            pad.startDrag(tile.modelData, p);
+                        }
+                    }
+                    onReleased: (m) => { if (pad.dragging) pad.endDrag(); }
+                    onClicked: (m) => {
+                        if (m.button === Qt.RightButton) {
+                            const p = mapToItem(pad.contentItem, m.x, m.y);
+                            bridge.showAppMenu(pad, tile.modelData.id, p.x, p.y);
+                        } else if (!dragged) {
+                            pad.launch(tile.modelData);
+                        }
+                    }
                 }
             }
         }
@@ -169,5 +223,39 @@ Window {
             color: Qt.rgba(1, 1, 1, 0.7)
             font.pixelSize: 16
         }
+    }
+
+    // ---- dragging an app to the dock ----
+    Rectangle {  // the dock's area lights up
+        visible: pad.dragging
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: pad.dropZone
+        gradient: Gradient {
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: 1; color: Qt.rgba(0.35, 0.6, 1, pad.overDock ? 0.45 : 0.18) }
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 8
+            text: pad.overDock ? "Release to keep it in the dock" : "Drop on the dock to keep it there"
+            color: "white"
+            font.pixelSize: 15
+            font.weight: Font.DemiBold
+            style: Text.Outline
+            styleColor: Qt.rgba(0, 0, 0, 0.5)
+        }
+    }
+    Image {  // the icon under the pointer
+        visible: pad.dragging
+        width: grid.iconSize
+        height: grid.iconSize
+        x: pad.dragAt.x - width / 2
+        y: pad.dragAt.y - height / 2
+        source: pad.dragApp ? "image://icon/" + pad.dragApp.icon : ""
+        sourceSize: Qt.size(grid.iconSize * 2, grid.iconSize * 2)
+        scale: pad.overDock ? 1.15 : 1
+        Behavior on scale { NumberAnimation { duration: 120 } }
     }
 }
