@@ -8,6 +8,8 @@
 #include <QDBusReply>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusUnixFileDescriptor>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -18,8 +20,10 @@
 #include <QLocale>
 #include <QMenu>
 #include <QMimeDatabase>
+#include <QPainter>
 #include <QPolygon>
 #include <QScreen>
+#include <QSocketNotifier>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -31,6 +35,10 @@
 #include <QTimer>
 #include <QUrl>
 #include <QWidgetAction>
+
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include <KConfigGroup>
 #include <KLocalizedQmlContext>
@@ -55,8 +63,12 @@ QPixmap IconProvider::requestPixmap(const QString& id, QSize* size, const QSize&
   QString key = QUrl::fromPercentEncoding(id.toUtf8());
   // "?size=16" asks for the theme's 16 px design drawn at the requested size: small status
   // icons are monochrome there, while bigger sizes can come out in colour.
+  // "&color=rrggbb" paints a monochrome icon that colour (the top bar's dark text).
   const int q = key.indexOf('?');
-  const int designSize = q >= 0 ? QUrlQuery(key.mid(q + 1)).queryItemValue("size").toInt() : 0;
+  const QUrlQuery query(q >= 0 ? key.mid(q + 1) : QString());
+  const int designSize = query.queryItemValue("size").toInt();
+  const QString tintName = query.queryItemValue("color");
+  const QColor tint = tintName.isEmpty() ? QColor() : QColor("#" + tintName);
   key = key.left(q >= 0 ? q : key.size());
   QIcon icon = store_->get(key);
   if (icon.isNull()) {
@@ -68,6 +80,11 @@ QPixmap IconProvider::requestPixmap(const QString& id, QSize* size, const QSize&
   QPixmap pixmap = designSize > 0 ? icon.pixmap(QSize(designSize, designSize), qreal(want.width()) / designSize)
                                    : icon.pixmap(want, 1.0);
   if (designSize > 0) pixmap.setDevicePixelRatio(1.0);  // hand QML the full-resolution pixels
+  if (tint.isValid()) {
+    QPainter painter(&pixmap);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(pixmap.rect(), tint);
+  }
   if (size) {
     *size = pixmap.size();
   }
@@ -709,6 +726,9 @@ void Bridge::showBarMenu(QObject* window, qreal x, qreal y) {
   QMenu* style = menu->addMenu(QIcon::fromTheme("preferences-desktop-theme-global"), "Bar Style");
   addChoices(style, {{"frosted", "Acrylic"}, {"fade", "Clear"}}, s->barStyle(),
              [s](const QString& v) { s->setBarStyle(v); });
+  QMenu* text = menu->addMenu(QIcon::fromTheme("format-text-color"), "Bar Text");
+  addChoices(text, {{"auto", "Adapt to What's Behind It"}, {"light", "Always Light"}, {"dark", "Always Dark"}},
+             s->barTextColor(), [s](const QString& v) { s->setBarTextColor(v); });
   menu->addAction(QIcon::fromTheme("systemsettings"), "System Settings", this,
                   [] { QProcess::startDetached("systemsettings", {}); });
   menu->addSeparator();
@@ -788,6 +808,142 @@ void Bridge::setDockMetrics(qreal thickness, qreal restBand) {
 
 void Bridge::grabWindow(QObject* window, const QString& path) {
   if (auto* quick = qobject_cast<QQuickWindow*>(window)) quick->grabWindow().save(path);
+}
+
+namespace {
+
+// One screenshot from KWin: it answers the D-Bus call with the image's size and format, then
+// writes the pixels into our pipe from its own thread. Calls `done` once, with a null image if
+// anything went wrong, then deletes itself.
+class BackdropGrab : public QObject {
+ public:
+  BackdropGrab(int fd, std::function<void(const QImage&)> done, QObject* parent)
+      : QObject(parent), fd_(fd), notifier_(fd, QSocketNotifier::Read, this), done_(std::move(done)) {
+    connect(&notifier_, &QSocketNotifier::activated, this, [this] { readSome(); });
+    QTimer::singleShot(3000, this, [this] { finish(false); });
+  }
+  ~BackdropGrab() override { ::close(fd_); }
+  void setMeta(const QVariantMap& meta) {
+    meta_ = meta;
+    haveMeta_ = true;
+    check();
+  }
+  void fail() { finish(false); }
+
+ private:
+  void readSome() {
+    char buf[65536];
+    for (;;) {
+      const ssize_t n = ::read(fd_, buf, sizeof buf);
+      if (n > 0) {
+        data_.append(buf, n);
+      } else if (n == 0) {
+        eof_ = true;
+        notifier_.setEnabled(false);
+        break;
+      } else if (errno != EINTR) {
+        if (errno != EAGAIN) eof_ = true;
+        break;
+      }
+    }
+    check();
+  }
+  void check() {
+    if (!haveMeta_) return;
+    const int w = meta_.value("width").toInt(), h = meta_.value("height").toInt();
+    const int stride = meta_.value("stride").toInt();
+    if (w <= 0 || h <= 0 || stride <= 0) return finish(false);
+    if (data_.size() >= qsizetype(stride) * h) finish(true);
+    else if (eof_) finish(false);
+  }
+  void finish(bool ok) {
+    if (finished_) return;
+    finished_ = true;
+    notifier_.setEnabled(false);
+    QImage image;
+    if (ok) {
+      const auto format = QImage::Format(meta_.value("format").toInt());
+      image = QImage(reinterpret_cast<const uchar*>(data_.constData()), meta_.value("width").toInt(),
+                     meta_.value("height").toInt(), meta_.value("stride").toInt(), format)
+                  .convertToFormat(QImage::Format_RGB32);
+    }
+    done_(image);
+    deleteLater();
+  }
+
+  int fd_;
+  QSocketNotifier notifier_;
+  std::function<void(const QImage&)> done_;
+  QByteArray data_;
+  QVariantMap meta_;
+  bool haveMeta_ = false;
+  bool eof_ = false;
+  bool finished_ = false;
+};
+
+}  // namespace
+
+void Bridge::sampleBackdrop(const QString& tag, qreal x, qreal y, qreal w, qreal h, int columns,
+                            const QVariantList& rows) {
+  int fds[2];
+  if (w < 1 || h < 1 || columns < 1 || rows.isEmpty() || ::pipe2(fds, O_CLOEXEC) != 0) {
+    emit backdropSampled(tag, {});
+    return;
+  }
+  // Only our end reads without blocking: KWin's end is a separate file description.
+  ::fcntl(fds[0], F_SETFL, ::fcntl(fds[0], F_GETFL) | O_NONBLOCK);
+  const qreal logicalH = h;
+  auto* grab = new BackdropGrab(fds[0], [this, tag, columns, rows, logicalH](const QImage& image) {
+    QVariantList out;
+    if (!image.isNull()) {
+      for (const QVariant& r : rows) {
+        const int y = std::clamp(int(r.toReal() * image.height() / logicalH), 0, image.height() - 1);
+        const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+        QVariantList slices;
+        for (int c = 0; c < columns; ++c) {
+          const int x0 = c * image.width() / columns, x1 = std::max(x0 + 1, (c + 1) * image.width() / columns);
+          qint64 red = 0, green = 0, blue = 0;
+          for (int x = x0; x < x1; ++x) {
+            red += qRed(line[x]);
+            green += qGreen(line[x]);
+            blue += qBlue(line[x]);
+          }
+          const int n = x1 - x0;
+          slices << QColor(int(red / n), int(green / n), int(blue / n));
+        }
+        out << QVariant(slices);
+      }
+    }
+    emit backdropSampled(tag, out);
+  }, this);
+
+  QDBusMessage call = QDBusMessage::createMethodCall("org.kde.KWin", "/org/kde/KWin/ScreenShot2",
+                                                     "org.kde.KWin.ScreenShot2", "CaptureArea");
+  // KWin leaves the caller's own windows out (hide-caller-windows, KWin 6.6), so the bar sees
+  // what's behind it, not itself.
+  const QVariantMap options{{"include-cursor", false}, {"native-resolution", false}, {"hide-caller-windows", true}};
+  call << int(std::floor(x)) << int(std::floor(y)) << uint(std::ceil(w)) << uint(std::ceil(h)) << options
+       << QVariant::fromValue(QDBusUnixFileDescriptor(fds[1]));  // a copy goes to KWin
+  ::close(fds[1]);
+  auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 2000), this);
+  QPointer<BackdropGrab> guard(grab);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this, [guard](QDBusPendingCallWatcher* w) {
+    w->deleteLater();
+    if (!guard) return;
+    const QDBusMessage reply = w->reply();
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+      static bool warned = false;
+      if (!warned) {
+        warned = true;
+        qWarning("Quay: KWin won't share what's behind the bar (%s). quay.desktop needs "
+                 "X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2.",
+                 qPrintable(reply.errorMessage()));
+      }
+      guard->fail();
+      return;
+    }
+    guard->setMeta(qdbus_cast<QVariantMap>(reply.arguments().constFirst()));
+  });
 }
 
 // ---- Menus ----------------------------------------------------------------------------

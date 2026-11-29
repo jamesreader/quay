@@ -38,6 +38,10 @@ See [docs/SHOWBOAT-2026-11-27.md](docs/SHOWBOAT-2026-11-27.md) for the tour with
   its position, style and settings. The control centre lists the notification history.
 - **Top bar styles**: acrylic (frosted, with a hairline) or clear (no blur; the tint fades out
   towards the desktop).
+- **Top bar text that reads against the backdrop**: each part of the bar turns dark over a light
+  wallpaper or window and white over a dark one (Quay looks at the strip behind the bar every
+  few seconds through KWin's screenshot service, which leaves Quay's own windows out). Or set
+  it always light or always dark: Bar settings, or right-click the Quay menu → Bar Text.
 - **Blur Out** (`kwin/blurout/`): a KWin open/close effect with separate open and close blur,
   scale, curve and fade, and an optional glow. Two styles for each direction: classic (blurs
   inside the window) or soft edges (a gaussian blur that spreads past the window's edges, so
@@ -69,7 +73,9 @@ dev/dev-run.sh         # run the dev build next to your dock (left edge, ~/.conf
 ```
 Why the permission: KWin only lets a program see the window list, startup feedback and
 window previews if a `.desktop` file with `X-KDE-Wayland-Interfaces` names that exact
-binary (`quay.desktop` for the installed one, `quay-dev.desktop` for the dev build).
+binary (`quay.desktop` for the installed one, `quay-dev.desktop` for the dev build). The same
+file's `X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2` lets the top bar see what's
+behind it.
 
 ## Making it your dock
 ```

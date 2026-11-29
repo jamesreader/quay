@@ -22,6 +22,89 @@ Item {
     readonly property bool fadeStyle: settings.barStyle === "fade"
     onFadeStyleChanged: updateBlur()
 
+    // ---- text that reads against what's behind it ----
+    // "auto": every few seconds Quay looks at the strip of screen behind the bar (KWin's
+    // screenshot service, which leaves Quay's own windows out) and each button picks white or
+    // dark text for what's under it. "light" and "dark" never look.
+    readonly property string textMode: settings.barTextColor
+    readonly property color darkInk: Qt.rgba(0.08, 0.08, 0.10, 1)
+    property var backdrop: []             // per slice across the bar: luminance behind the text, 0–1
+    property bool backdropDenied: false   // KWin said no: stay white
+    readonly property int backdropSlices: Math.max(8, Math.round(width / 32))
+    readonly property var backdropRows: [0.3, 0.5, 0.7].map(f => Math.round(height * f))   // through the text
+    readonly property bool looking: textMode === "auto" && !backdropDenied && !autoHidden && hideT < 0.01 && width > 0
+    onTextModeChanged: { backdropDenied = false; backdrop = []; }
+    Timer { interval: 3000; repeat: true; running: bar.looking; triggeredOnStart: true; onTriggered: bar.lookBehind() }
+    Timer { id: lookSoon; interval: 450; onTriggered: if (bar.looking) bar.lookBehind() }
+    Timer { interval: 60000; running: bar.backdropDenied; onTriggered: bar.backdropDenied = false }   // try again
+    function lookBehind() {
+        bridge.sampleBackdrop("bar", Screen.virtualX, Screen.virtualY, width, height, backdropSlices, backdropRows);
+    }
+    Connections {
+        target: bridge
+        function onBackdropSampled(tag, rows) {
+            if (tag !== "bar")
+                return;
+            if (!rows || rows.length < bar.backdropRows.length) {
+                bar.backdropDenied = true;
+                bar.backdrop = [];
+            } else if (bar.looking) {
+                bar.backdrop = bar.readBackdrop(rows);
+            }
+        }
+        function onShowingDesktopChanged() { lookSoon.restart(); }
+    }
+    // What the text sits on: the backdrop with the bar's tint over it, as light as it looks.
+    function readBackdrop(rows) {
+        const op = settings.barOpacity;
+        const tint = [0.08, 0.08, 0.10];
+        const alphaAt = y => fadeStyle ? op * (1 - (y + 0.5) / height) : op;
+        const lin = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        const weights = [0.2126, 0.7152, 0.0722];
+        const out = [];
+        for (let c = 0; c < rows[0].length; ++c) {
+            let lum = 0;
+            for (let r = 0; r < rows.length; ++r) {
+                const a = alphaAt(backdropRows[r]);
+                const col = rows[r][c];
+                const ch = [col.r, col.g, col.b];
+                for (let k = 0; k < 3; ++k)
+                    lum += weights[k] * lin(ch[k] * (1 - a) + tint[k] * a);
+            }
+            out.push(lum / rows.length);
+        }
+        return out;
+    }
+    // How light the backdrop is under an item on the bar, 0–1 (-1: not known).
+    function backdropUnder(item) {
+        const n = backdrop.length;
+        if (n === 0 || width <= 0 || !item)
+            return -1;
+        let x = 0;
+        for (let p = item; p && p !== stage; p = p.parent)
+            x += p.x;
+        const c0 = Math.max(0, Math.min(n - 1, Math.floor(x / width * n)));
+        const c1 = Math.max(c0, Math.min(n - 1, Math.floor((x + item.width) / width * n)));
+        let sum = 0;
+        for (let c = c0; c <= c1; ++c)
+            sum += backdrop[c];
+        return sum / (c1 - c0 + 1);
+    }
+    // White or dark for one item. It keeps its choice until the backdrop is clearly on the
+    // other side, so a mid-tone wallpaper doesn't make it flicker.
+    component Ink: QtObject {
+        required property Item item
+        property bool onLight: false
+        readonly property real behind: bar.backdropUnder(item)
+        onBehindChanged: onLight = behind >= 0 && behind > (onLight ? 0.17 : 0.25)
+        readonly property bool dark: bar.textMode === "dark" || (bar.textMode === "auto" && onLight)
+        property color color: dark ? bar.darkInk : "white"
+        Behavior on color { ColorAnimation { duration: 450 } }
+        function hover(pressed) {
+            return dark ? Qt.rgba(0, 0, 0, pressed ? 0.16 : 0.08) : Qt.rgba(1, 1, 1, pressed ? 0.20 : 0.11);
+        }
+    }
+
     // ---- the focused app ----
     TaskManager.ActivityInfo { id: activityInfo }
     TaskManager.TasksModel {
@@ -123,8 +206,8 @@ Item {
     }
     Connections {
         target: tasks
-        function onDataChanged() { Qt.callLater(bar.updateActive); }
-        function onCountChanged() { Qt.callLater(bar.updateActive); }
+        function onDataChanged() { Qt.callLater(bar.updateActive); lookSoon.restart(); }
+        function onCountChanged() { Qt.callLater(bar.updateActive); lookSoon.restart(); }
     }
 
     WeatherData { id: weatherData }
@@ -245,11 +328,14 @@ Item {
             default property alias extra: row.data
             signal clicked()
             readonly property bool hovered: area.containsMouse
+            readonly property alias ink: inker.color       // the text colour for what's behind it
+            readonly property alias darkInk: inker.dark
+            Ink { id: inker; item: btn }
             height: bar.height - 6
             y: 3
             width: row.implicitWidth + 16
             radius: 6
-            color: area.containsMouse ? Qt.rgba(1, 1, 1, area.pressed ? 0.20 : 0.11) : "transparent"
+            color: area.containsMouse ? inker.hover(area.pressed) : "transparent"
             Row {
                 id: row
                 anchors.centerIn: parent
@@ -257,7 +343,7 @@ Item {
                 Text {
                     id: label
                     anchors.verticalCenter: parent.verticalCenter
-                    color: "white"
+                    color: btn.ink
                     font.pixelSize: Math.round(bar.height * 0.45)
                     font.weight: btn.bold ? Font.DemiBold : Font.Normal
                     visible: text !== ""
@@ -288,6 +374,7 @@ Item {
                 }
             }
             BarButton {
+                id: appButton
                 text: bar.appName
                 bold: true
             }
@@ -333,7 +420,8 @@ Item {
                     y: 3
                     width: parent.iconSize + 8
                     radius: 6
-                    color: trayArea.containsMouse ? Qt.rgba(1, 1, 1, trayArea.pressed ? 0.20 : 0.11) : "transparent"
+                    color: trayArea.containsMouse ? trayInk.hover(trayArea.pressed) : "transparent"
+                    Ink { id: trayInk; item: trayIcon }
                     Image {
                         anchors.centerIn: parent
                         width: trayIcon.parent.iconSize
@@ -384,6 +472,7 @@ Item {
                         id: netImage
                         anchors.fill: parent
                         source: "image://icon/" + (connectionIcon.connectionIcon || "network-disconnect") + "?size=16"
+                                + (netButton.darkInk ? "&color=" + bar.darkInk.toString().slice(1) : "")
                         sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
                         smooth: true
                     }
@@ -420,13 +509,13 @@ Item {
                             width: Math.round(bar.height * 0.55); height: Math.round(bar.height * 0.2)
                             radius: height / 2
                             color: "transparent"
-                            border.color: "white"
+                            border.color: ccButton.ink
                             border.width: 1.3
                             Rectangle {
                                 width: parent.height - 3; height: width; radius: width / 2
                                 y: 1.5
                                 x: modelData ? parent.width - width - 1.5 : 1.5
-                                color: "white"
+                                color: ccButton.ink
                             }
                         }
                     }
@@ -510,10 +599,18 @@ Item {
         }
     }
 
-    // Test hook: qdbus6 org.kde.Quay(.Dev) /Quay org.kde.Quay.Debug bar-popup controls|weather|calendar
+    // Test hooks: qdbus6 org.kde.Quay(.Dev) /Quay org.kde.Quay.Debug bar-popup controls|weather|calendar
+    //             … bar-backdrop (logs how light it is behind each part of the bar)
     Connections {
         target: bridge
         function onDockCommand(name, arg) {
+            if (name === "debug" && arg.command === "bar-backdrop") {
+                console.log("bar backdrop (" + bar.textMode + (bar.backdropDenied ? ", KWin said no" : "") + "):",
+                            bar.backdrop.map(v => v.toFixed(2)).join(" "),
+                            "| clock", bar.backdropUnder(clockButton).toFixed(2), clockButton.darkInk ? "dark" : "white",
+                            "| app", bar.backdropUnder(appButton).toFixed(2), appButton.darkInk ? "dark" : "white");
+                return;
+            }
             if (name !== "debug" || arg.command !== "bar-popup")
                 return;
             const p = arg.arg === "weather" ? weatherPopup : arg.arg === "calendar" ? calendarPopup : ccPopup;

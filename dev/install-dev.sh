@@ -2,7 +2,8 @@
 # Sets up a dev build of Quay to run from build/bin/quay, without installing anything
 # system-wide:
 #  - writes ~/.local/share/applications/quay-dev.desktop, which tells KWin this exact
-#    binary may use the window list, startup feedback and window previews
+#    binary may use the window list, startup feedback and window previews, and see the
+#    strip of screen behind the top bar (so its text can turn dark over a light wallpaper)
 #  - links the Blur Out KWin effect into ~/.local/share/kwin-wayland/effects/
 # Run it once after the first build, and again if the project folder moves.
 set -euo pipefail
@@ -23,6 +24,7 @@ Exec=$binary
 Terminal=false
 NoDisplay=true
 X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activation_feedback,zkde_screencast_unstable_v1
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 EOF
 # Blur Out is installed by dev/deploy.sh (a copy). Link it only if nothing's there yet.
 [[ -e "$effects/blurout" ]] || ln -sfn "$root/kwin/blurout" "$effects/blurout"

@@ -452,6 +452,10 @@
       <label>frosted ("Acrylic": blurred all over) or fade ("Clear": no blur, the tint fades out towards the desktop)</label>
       <default>frosted</default>
     </entry>
+    <entry name="BarTextColor" type="String">
+      <label>auto (dark over light backgrounds, light over dark: Quay looks at the strip behind the bar every few seconds), light or dark</label>
+      <default>auto</default>
+    </entry>
     <entry name="BarOpacity" type="Double">
       <label>Opacity of the bar's background (it's frosted: the blur shows through)</label>
       <default>0.55</default>

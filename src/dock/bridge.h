@@ -202,6 +202,13 @@ class Bridge : public QObject, protected QDBusContext {
   Q_INVOKABLE void setDockMetrics(qreal thickness, qreal restBand);
   // Saves a window's current frame as a PNG (for tests).
   Q_INVOKABLE void grabWindow(QObject* window, const QString& path);
+  // What's behind a strip of the screen (global coordinates), from KWin's screenshot service,
+  // leaving out Quay's own windows: quay.desktop holds the permission
+  // (X-KDE-DBUS-Restricted-Interfaces). Answers with
+  // backdropSampled(tag, rows): for each row asked for (px from the strip's top), the average
+  // colour of `columns` equal slices across it. Empty if KWin said no.
+  Q_INVOKABLE void sampleBackdrop(const QString& tag, qreal x, qreal y, qreal w, qreal h, int columns,
+                                  const QVariantList& rows);
 
   // ---- Menus ----
   // An app's menu. `info` comes from Dock.qml:
@@ -236,6 +243,7 @@ class Bridge : public QObject, protected QDBusContext {
   void taskMenuAction(const QString& action, int row, int child);
   void notificationMenuAction(int id, const QString& action);
   void dumpMenuRequested(const QString& target, const QString& path);
+  void backdropSampled(const QString& tag, const QVariantList& rows);
   // name: "reveal", "toggle-hiding", "weather-refresh", "debug", …
   void dockCommand(const QString& name, const QVariant& arg);
 

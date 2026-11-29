@@ -57,6 +57,23 @@ FormCard.FormCardPage {
             defaultValue: settings.defaultBarOpacityValue
             onMoved: (v) => settings.barOpacity = v
         }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormComboBoxDelegate {
+            readonly property var choices: [
+                { text: "Adapt to what's behind it", value: "auto" },
+                { text: "Always light", value: "light" },
+                { text: "Always dark", value: "dark" }
+            ]
+            text: "Text"
+            description: settings.barTextColor === "auto"
+                ? "Dark over a light wallpaper or window, white over a dark one, item by item. Quay looks at the strip of screen behind the bar every few seconds to tell (it never leaves Quay)."
+                : settings.barTextColor === "dark" ? "Dark text and icons, for a light wallpaper." : "White text and icons."
+            model: choices
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, choices.findIndex(c => c.value === settings.barTextColor))
+            onActivated: settings.barTextColor = currentValue
+        }
     }
 
     FormCard.FormHeader { title: "Hiding" }

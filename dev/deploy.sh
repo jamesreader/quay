@@ -36,6 +36,7 @@ Categories=Utility;
 Keywords=dock;launcher;taskbar;
 Actions=Settings;
 X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activation_feedback,zkde_screencast_unstable_v1
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 
 [Desktop Action Settings]
 Name=Quay Settings
