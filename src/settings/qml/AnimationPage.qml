@@ -25,6 +25,8 @@ FormCard.FormCardPage {
     property real openFade: blurValue("OpenFadeStart")
     property real glow: blurValue("Glow")
     property bool animateOpen: blurValue("AnimateOpen")
+    property string closeStyle: blurValue("CloseStyle")
+    property string openStyle: blurValue("OpenStyle")
     property real lampMs: {
         const v = kwin.value("Effect-magiclamp", "AnimationDuration", 0);
         return v > 0 ? v : 250;
@@ -48,6 +50,8 @@ FormCard.FormCardPage {
             page.openFade = page.blurValue("OpenFadeStart");
             page.glow = page.blurValue("Glow");
             page.animateOpen = page.blurValue("AnimateOpen");
+            page.closeStyle = page.blurValue("CloseStyle");
+            page.openStyle = page.blurValue("OpenStyle");
             const v = kwin.value("Effect-magiclamp", "AnimationDuration", 0);
             page.lampMs = v > 0 ? v : 250;
         }
@@ -119,10 +123,37 @@ FormCard.FormCardPage {
             onToggled: { page.animateOpen = checked; page.setBlur("AnimateOpen", checked); }
         }
         FormCard.FormDelegateSeparator {}
+        FormCard.FormComboBoxDelegate {
+            readonly property var choices: [
+                { text: "Classic: blurs inside the window", value: "blur" },
+                { text: "Soft edges: the outline melts into a haze", value: "soft" }
+            ]
+            text: "Closing blur"
+            description: "Soft edges uses a gaussian blur that spreads past the window's edges as it dissolves."
+            model: choices
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, choices.findIndex(c => c.value === page.closeStyle))
+            onActivated: { page.closeStyle = currentValue; page.setBlur("CloseStyle", currentValue); }
+        }
+        FormCard.FormComboBoxDelegate {
+            readonly property var choices: [
+                { text: "Classic: sharpens inside the window", value: "blur" },
+                { text: "Soft edges: condenses out of a haze", value: "soft" }
+            ]
+            enabled: page.animateOpen
+            text: "Opening blur"
+            model: choices
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, choices.findIndex(c => c.value === page.openStyle))
+            onActivated: { page.openStyle = currentValue; page.setBlur("OpenStyle", currentValue); }
+        }
+        FormCard.FormDelegateSeparator {}
         PairRow {
             firstText: "Closing takes"
             secondText: "Opening takes"
-            from: 50; to: 1500; stepSize: 10
+            from: 50; to: 5000; stepSize: 10
             firstValue: page.closeMs
             secondValue: page.openMs
             firstDefault: page.bo.CloseDuration

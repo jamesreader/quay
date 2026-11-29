@@ -96,6 +96,13 @@ fades the blur with the window's opacity, so the bar sat on blurred strip window
 opacity a KWin effect graded. 2 px strips got no blur at all (at the default strength KWin
 needs a region roughly 8 px or more tall), and 8 px strips looked just like plain acrylic.
 
+Done 29 Nov: Blur Out's soft-edges style (`blurout_soft*.frag`): the effect draws the window
+larger (scaled about its centre) and the shader puts the content back at its own size, leaving
+a transparent rim the gaussian-weighted blur spreads into. Also fixed: KWin only hands a
+scripted effect the settings declared in its `contents/config/main.xml`, and Blur Out and
+Quay Notification Fade had none, so both had been running on their built-in defaults; your
+tuned durations, blur, scale and glow now apply.
+
 ## Next
 - **The dock on every screen at once.** Today the dock and bar each pick one screen. Needs
   the per-window parts of `Bridge` (thickness, input region, blur, popups, grabs) split into

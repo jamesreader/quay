@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Blur Out's settings, kwinrc [Effect-blurout] (Quay's settings window edits them).
+     KWin only hands a scripted effect the settings declared here: effect.readConfig() returns
+     these defaults for anything missing from the file (and for every key if this file is
+     missing). Keep it in step with main.js. -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="">
+    <entry name="CloseDuration" type="Int">
+      <default>380</default>
+    </entry>
+    <entry name="OpenDuration" type="Int">
+      <default>320</default>
+    </entry>
+    <entry name="BlurRadius" type="Int">
+      <default>28</default>
+    </entry>
+    <entry name="CloseBlurRadius" type="Int">
+      <default>28</default>
+    </entry>
+    <entry name="OpenBlurRadius" type="Int">
+      <default>28</default>
+    </entry>
+    <entry name="CloseScale" type="Double">
+      <default>1.04</default>
+    </entry>
+    <entry name="OpenScale" type="Double">
+      <default>1.04</default>
+    </entry>
+    <entry name="CloseCurve" type="String">
+      <default>Linear</default>
+    </entry>
+    <entry name="OpenCurve" type="String">
+      <default>Linear</default>
+    </entry>
+    <entry name="CloseFadeStart" type="Double">
+      <default>0.2</default>
+    </entry>
+    <entry name="OpenFadeStart" type="Double">
+      <default>0.2</default>
+    </entry>
+    <entry name="Glow" type="Double">
+      <default>0.0</default>
+    </entry>
+    <entry name="AnimateOpen" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="CloseStyle" type="String">
+      <default>blur</default>
+    </entry>
+    <entry name="OpenStyle" type="String">
+      <default>blur</default>
+    </entry>
+  </group>
+
+</kcfg>

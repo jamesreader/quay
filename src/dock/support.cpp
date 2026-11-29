@@ -529,6 +529,7 @@ const QList<std::tuple<QString, QString, QVariant>>& kwinPresetKeys() {
       {"Effect-blurout", "CloseCurve", "Linear"},   {"Effect-blurout", "OpenCurve", "Linear"},
       {"Effect-blurout", "CloseFadeStart", 0.2},    {"Effect-blurout", "OpenFadeStart", 0.2},
       {"Effect-blurout", "Glow", 0.0},              {"Effect-blurout", "AnimateOpen", true},
+      {"Effect-blurout", "CloseStyle", "blur"},     {"Effect-blurout", "OpenStyle", "blur"},
       {"Effect-magiclamp", "AnimationDuration", 250},
   };
   return keys;

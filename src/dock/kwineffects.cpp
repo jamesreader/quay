@@ -89,7 +89,8 @@ QVariantMap KWinEffects::blurOutDefaults() const {
   return {{"CloseDuration", 380}, {"OpenDuration", 320},       {"CloseBlurRadius", 28},
           {"OpenBlurRadius", 28}, {"CloseScale", 1.04},        {"OpenScale", 1.04},
           {"CloseCurve", "Linear"}, {"OpenCurve", "Linear"},   {"CloseFadeStart", 0.2},
-          {"OpenFadeStart", 0.2}, {"Glow", 0.0},               {"AnimateOpen", true}};
+          {"OpenFadeStart", 0.2}, {"Glow", 0.0},               {"AnimateOpen", true},
+          {"CloseStyle", "blur"}, {"OpenStyle", "blur"}};
 }
 
 void KWinEffects::flush() {

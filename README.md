@@ -39,7 +39,9 @@ See [docs/SHOWBOAT-2026-11-27.md](docs/SHOWBOAT-2026-11-27.md) for the tour with
 - **Top bar styles**: acrylic (frosted, with a hairline) or clear (no blur; the tint fades out
   towards the desktop).
 - **Blur Out** (`kwin/blurout/`): a KWin open/close effect with separate open and close blur,
-  scale, curve and fade, and an optional glow.
+  scale, curve and fade, and an optional glow. Two styles for each direction: classic (blurs
+  inside the window) or soft edges (a gaussian blur that spreads past the window's edges, so
+  the outline melts into a haze).
 - **D-Bus** (`org.kde.Quay /Quay`): `ShowSettings`, `ShowSettingsPage <page>`, `Reveal`,
   `ToggleHiding`, `SetHiding <mode>`, `ApplyPreset <id>`, `ListPresets`, `SavePreset`,
   `DumpMenu`, `GrabDock`, `Debug`.

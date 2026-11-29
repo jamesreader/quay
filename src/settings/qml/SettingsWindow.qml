@@ -100,6 +100,8 @@ Kirigami.ApplicationWindow {
         ["Bar", "Menus follow the pointer", "global menu window under mouse hover focus"],
         ["Look", "Label style", "names tooltip pill"],
         ["Animation", "Launch bounce", "hop jump height"],
+        ["Animation", "Closing blur style", "blur out soft edges gaussian haze dissolve close window"],
+        ["Animation", "Opening blur style", "blur out soft edges gaussian haze open window"],
         ["Animation", "Blur Out", "window close open blur strength glow"],
         ["Animation", "Magic Lamp", "minimize genie"],
         ["Items", "Drawers", "drawer stack fan grid list folder group hover"],

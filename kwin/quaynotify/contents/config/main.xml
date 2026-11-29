@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Quay Notification Fade's settings, kwinrc [Effect-quaynotify] (Quay writes them).
+     KWin only hands a scripted effect the settings declared here: effect.readConfig() returns
+     these defaults for anything missing from the file (and for every key if this file is
+     missing). Keep it in step with main.js. -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="">
+    <entry name="FadeMs" type="Int">
+      <default>2500</default>
+    </entry>
+    <entry name="QuickMs" type="Int">
+      <default>160</default>
+    </entry>
+    <entry name="NotificationWidth" type="Int">
+      <default>408</default>
+    </entry>
+  </group>
+
+</kcfg>
