@@ -828,10 +828,10 @@ QMenu* Bridge::buildTaskMenu(const QVariantMap& info) {
                     this, [this, row] { emit taskMenuAction("close", row, -1); });
   }
 
-  menu->addSeparator();
+  // The dock's own options follow right in this menu, under a "Quay" heading.
+  menu->addSection(QIcon(":/quay/icons/quay.svg"), "Quay");
   const int index = info.value("index", -1).toInt();
-  fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
-  menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
+  fillDockMenu(menu, index >= 0 ? index + 1 : -1);
   addSessionActions(menu);
   return menu;
 }
@@ -941,9 +941,8 @@ QMenu* Bridge::buildItemMenu(const QVariantMap& info) {
       command("poof-item", index);  // the dock plays the poof, then removes it
     });
   }
-  menu->addSeparator();
-  fillDockMenu(menu->addMenu(QIcon(":/quay/icons/quay.svg"), "Quay"), index >= 0 ? index + 1 : -1);
-  menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
+  menu->addSection(QIcon(":/quay/icons/quay.svg"), "Quay");
+  fillDockMenu(menu, index >= 0 ? index + 1 : -1);
   addSessionActions(menu);
   return menu;
 }
@@ -1134,7 +1133,6 @@ void Bridge::fillDockMenu(QMenu* menu, int insertIndex) {
             [](bool on) { QuaySettings::setLockIcons(on); });
   menu->addSeparator();
   menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
-  menu->addAction(QIcon::fromTheme("application-exit"), "Quit Quay", qApp, &QCoreApplication::quit);
 }
 
 void Bridge::askPresetName() {
