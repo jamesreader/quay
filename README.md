@@ -30,6 +30,10 @@ See [docs/SHOWBOAT-2026-11-27.md](docs/SHOWBOAT-2026-11-27.md) for the tour with
   MyDockFinder, Snappy, Showboat, Calm, Still. They cover the dock and the KWin effects.
 - **Settings** (`src/settings/`): a KDE-style window with search, linked setting pairs,
   presets, an app picker, weather location search and KWin screen-edge controls.
+- **Notifications**: Quay runs Plasma's own notification service (no Plasma panel needed), so
+  Do Not Disturb and per-app settings in System Settings apply. Its popups sit in a corner you
+  choose, with a countdown bar and a slow fade; hover holds one and brings back a fading one.
+  Right-click a popup for its position and settings.
 - **Blur Out** (`kwin/blurout/`): a KWin open/close effect with separate open and close blur,
   scale, curve and fade, and an optional glow.
 - **D-Bus** (`org.kde.Quay /Quay`): `ShowSettings`, `ShowSettingsPage <page>`, `Reveal`,

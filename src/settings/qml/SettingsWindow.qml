@@ -45,6 +45,7 @@ Kirigami.ApplicationWindow {
         { name: "Items", text: "On the Dock", icon: "view-list-icons" },
         { name: "Widgets", text: "Calendar, Weather, Trash", icon: "weather-few-clouds" },
         { name: "Bar", text: "Top Bar", icon: "view-split-top-bottom" },
+        { name: "Notifications", text: "Notifications", icon: "preferences-desktop-notification-bell" },
         { name: "Edges", text: "Corners & Edges", icon: "input-mouse" }
     ]
 
@@ -62,6 +63,12 @@ Kirigami.ApplicationWindow {
         ["Dock", "Screen edge", "position left right bottom"],
         ["Dock", "Screen", "monitor display multi-monitor main primary second"],
         ["Bar", "Bar screen", "monitor display multi-monitor main primary top bar"],
+        ["Notifications", "Show notification popups", "notifications popup toast alert message"],
+        ["Notifications", "Notification position", "notifications corner top right left bottom centre center"],
+        ["Notifications", "Notifications stay for", "notifications timeout duration seconds countdown"],
+        ["Notifications", "Notifications fade away", "notifications fade slow fade-out"],
+        ["Notifications", "Notification countdown bar", "notifications timer progress countdown"],
+        ["Notifications", "Do Not Disturb", "notifications dnd quiet silence"],
         ["Dock", "Offset along the edge", "move shift position"],
         ["Dock", "Keep windows clear of the dock", "reserve space maximize"],
         ["Hiding", "Hide the dock", "auto-hide autohide hiding dodge overlap"],

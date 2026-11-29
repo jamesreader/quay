@@ -12,10 +12,13 @@
 // KWin only shows this process the window list if a .desktop file with
 // X-KDE-Wayland-Interfaces points at this binary (dev/install-dev.sh, dev/deploy.sh).
 
+#include <dlfcn.h>
+
 #include <QApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusServiceWatcher>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -181,6 +184,32 @@ class DBusApi : public QObject {
 };
 
 }  // namespace
+
+// Plasma's notification service (org.freedesktop.Notifications) lives in libnotificationmanager,
+// the library behind the org.kde.notificationmanager QML module. plasmashell only starts it from
+// its notifications applet, so with Quay's bar instead of a Plasma panel nobody does: apps then
+// wait a minute for a service that never comes and the notification is lost. Quay starts it, and
+// NotificationPopups.qml shows the popups. It's the same library, so System Settings →
+// Notifications (Do Not Disturb, per-app popups, history) keeps working. Two exported calls, so
+// no headers are needed: Server::self() and Server::init().
+static bool startNotificationServer() {
+  static void* lib = dlopen("libnotificationmanager.so.1", RTLD_NOW | RTLD_GLOBAL);
+  if (!lib) {
+    std::fprintf(stderr, "quay: no libnotificationmanager, so no notification service: %s\n", dlerror());
+    return false;
+  }
+  using SelfFn = void* (*)();
+  using InitFn = bool (*)(void*);
+  auto self = reinterpret_cast<SelfFn>(dlsym(lib, "_ZN19NotificationManager6Server4selfEv"));
+  auto init = reinterpret_cast<InitFn>(dlsym(lib, "_ZN19NotificationManager6Server4initEv"));
+  if (!self || !init) {
+    std::fprintf(stderr, "quay: libnotificationmanager has no Server::self/init\n");
+    return false;
+  }
+  const bool ok = init(self());
+  std::fprintf(stderr, "quay: notification service %s\n", ok ? "started" : "not started (another one is running)");
+  return ok;
+}
 
 int main(int argc, char** argv) {
   // A dev helper: render an SVG at a size, to check how the icon looks.
@@ -473,6 +502,17 @@ int main(int argc, char** argv) {
   api.setZones(zones);
   bus.registerObject("/Quay", &api, QDBusConnection::ExportScriptableSlots);
   bus.registerService(kServiceName);
+
+  // The notification service. Dev builds leave it to the installed Quay unless
+  // QUAY_DEV_NOTIFICATIONS is set. If another service holds the name (a Plasma panel with the
+  // notifications applet), Quay takes over whenever that one goes away.
+  QDBusServiceWatcher notificationWatcher(QStringLiteral("org.freedesktop.Notifications"), bus,
+                                          QDBusServiceWatcher::WatchForUnregistration);
+  if (!QUAY_DEV_BUILD || qEnvironmentVariableIsSet("QUAY_DEV_NOTIFICATIONS")) {
+    startNotificationServer();
+    QObject::connect(&notificationWatcher, &QDBusServiceWatcher::serviceUnregistered, &app,
+                     [&app] { QTimer::singleShot(500, &app, [] { startNotificationServer(); }); });
+  }
 
   if (app.arguments().contains("--settings")) {
     QTimer::singleShot(300, &bridge, [&bridge] { bridge.showSettings(); });

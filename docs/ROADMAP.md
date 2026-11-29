@@ -75,6 +75,14 @@ Done 27 Nov: Quay menu, focused app, global menu (click; menus follow the pointe
 Light, Keep Awake, power mode, brightness, sound, now playing), weather, clock and calendar, hiding.
 Plasma has no panels left.
 
+Done 29 Nov: notifications. With no Plasma panel, nothing ran `org.freedesktop.Notifications`
+(apps waited a minute for it, then the notification was lost). Quay now starts Plasma's own
+server from libnotificationmanager (`Server::self().init()`, looked up at run time, so no
+plasma-workspace-dev) and shows popups itself (`NotificationPopups.qml`,
+`NotificationPopup.qml`): corner, duration, fade and countdown in Settings → Notifications.
+Not done: a history list (missed notifications, e.g. during Do Not Disturb) and job progress
+(file copies); Plasma's model has both.
+
 ## Next
 - **The dock on every screen at once.** Today the dock and bar each pick one screen. Needs
   the per-window parts of `Bridge` (thickness, input region, blur, popups, grabs) split into

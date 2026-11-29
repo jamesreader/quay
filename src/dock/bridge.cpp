@@ -723,6 +723,54 @@ void Bridge::showBarMenu(QObject* window, qreal x, qreal y) {
   menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
 }
 
+void Bridge::showNotificationMenu(QObject* window, qreal x, qreal y, const QVariantMap& info) {
+  auto* win = qobject_cast<QWindow*>(window);
+  if (!win) return;
+  auto* s = QuaySettings::self();
+  const int id = info.value("id").toInt();
+  const QString app = info.value("appName").toString();
+  auto* menu = new QMenu;
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  if (!app.isEmpty()) menu->addSection(app);
+  menu->addAction(QIcon::fromTheme("window-close"), "Dismiss", this,
+                  [this, id] { emit notificationMenuAction(id, "dismiss"); });
+  if (info.value("configurable").toBool())
+    menu->addAction(QIcon::fromTheme("configure"), app.isEmpty() ? "Notification Settings for This App…"
+                                                                 : QString("Notification Settings for %1…").arg(app),
+                    this, [this, id] { emit notificationMenuAction(id, "configure"); });
+  menu->addSection(QIcon(":/quay/icons/quay.svg"), "Notifications");
+  QMenu* position = menu->addMenu(QIcon::fromTheme("transform-move"), "Position");
+  addChoices(position, {{"top-right", "Top Right"}, {"top-left", "Top Left"}, {"top-center", "Top Centre"},
+                        {"bottom-right", "Bottom Right"}, {"bottom-left", "Bottom Left"}},
+             s->notificationPosition(), [s](const QString& v) { s->setNotificationPosition(v); });
+  addToggle(menu, "chronometer", "Show Countdown", s->notificationCountdown(),
+            [s](bool on) { s->setNotificationCountdown(on); });
+  menu->addAction(QIcon::fromTheme("configure"), "Notification Popup Settings…", this,
+                  [this] { showSettings("Notifications"); });
+  menu->addAction(QIcon::fromTheme("preferences-desktop-notification-bell"), "Do Not Disturb and App Settings…", this,
+                  [this] { openSystemSettings("kcm_notifications"); });
+  menu->winId();
+  menu->windowHandle()->setTransientParent(win);
+  connect(menu, &QMenu::aboutToHide, this, [this] {
+    QTimer::singleShot(0, this, [this] { menuOpen_ = false; emit menuOpenChanged(); });
+  });
+  menuOpen_ = true;
+  emit menuOpenChanged();
+  syncLayerPosition(win);
+  menu->popup(win->mapToGlobal(QPoint(qRound(x), qRound(y))));
+}
+
+void Bridge::sendTestNotification() {
+  static int count = 0;
+  auto msg = QDBusMessage::createMethodCall("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                                            "org.freedesktop.Notifications", "Notify");
+  msg << QString("Quay") << uint(0) << QString("quay")
+      << QString("Test notification %1").arg(++count)
+      << QString("This is how notifications look. Hover to hold it; it fades once the countdown runs out.")
+      << QStringList() << QVariantMap{{"desktop-entry", QString("quay")}} << int(-1);
+  QDBusConnection::sessionBus().asyncCall(msg);
+}
+
 void Bridge::setDockMetrics(qreal thickness, qreal restBand) {
   if (qFuzzyCompare(thickness, thickness_) && qFuzzyCompare(restBand, restBand_)) return;
   thickness_ = thickness;

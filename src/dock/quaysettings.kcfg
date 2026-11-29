@@ -380,6 +380,31 @@
     </entry>
   </group>
 
+  <group name="Notifications">
+    <entry name="NotificationPopups" type="Bool">
+      <label>Show notification popups (Quay runs Plasma's notification service either way)</label>
+      <default>true</default>
+    </entry>
+    <entry name="NotificationPosition" type="String">
+      <label>top-right, top-left, top-center, bottom-right or bottom-left</label>
+      <default>top-right</default>
+    </entry>
+    <entry name="NotificationSeconds" type="Int">
+      <label>How long a popup stays before it fades, unless the app asks for its own time</label>
+      <default>6</default>
+      <min>2</min><max>60</max>
+    </entry>
+    <entry name="NotificationFadeMs" type="Int">
+      <label>How long the fade-out takes once the countdown ends</label>
+      <default>2500</default>
+      <min>0</min><max>10000</max>
+    </entry>
+    <entry name="NotificationCountdown" type="Bool">
+      <label>Show the countdown bar on popups</label>
+      <default>true</default>
+    </entry>
+  </group>
+
   <group name="Bar">
     <entry name="BarEnabled" type="Bool">
       <label>Show Quay's top bar</label>

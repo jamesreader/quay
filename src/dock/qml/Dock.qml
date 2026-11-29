@@ -1601,6 +1601,17 @@ Item {
         onAppDropped: (id, near) => root.launchpadDrop(id, near)
     }
 
+    // Notification popups (Quay runs the notification service; see main.cpp). They keep clear
+    // of the bar and of the dock when those don't reserve their own space.
+    NotificationPopups {
+        dockWindow: root.Window.window
+        insetTop: settings.barEnabled && settings.barAutoHide !== "off"
+                  && (settings.barAutoHide === "dodge" || !settings.barReserveSpace) ? settings.barHeight : 0
+        insetBottom: root.edge === "bottom" && !settings.reserveSpace ? root.restBand : 0
+        insetLeft: root.edge === "left" && !settings.reserveSpace ? root.restBand : 0
+        insetRight: root.edge === "right" && !settings.reserveSpace ? root.restBand : 0
+    }
+
     FxOverlay {
         id: fx
         dockWindow: root.Window.window

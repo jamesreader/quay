@@ -191,6 +191,11 @@ class Bridge : public QObject, protected QDBusContext {
   Q_INVOKABLE void setWindowInput(QObject* window, qreal x, qreal y, qreal w, qreal h);
   // The bar's Quay menu.
   Q_INVOKABLE void showBarMenu(QObject* window, qreal x, qreal y);
+  // A notification popup's right-click menu. info: {id, appName, configurable}. Picks that
+  // need the popup come back as notificationMenuAction(id, "configure" | "dismiss").
+  Q_INVOKABLE void showNotificationMenu(QObject* window, qreal x, qreal y, const QVariantMap& info);
+  // Sends a sample notification through whatever notification service is running.
+  Q_INVOKABLE void sendTestNotification();
   // Launchpad's right-click menu for an app: Open, Add to / Remove from Dock, Add to Drawer.
   Q_INVOKABLE void showAppMenu(QObject* window, const QString& id, qreal x, qreal y);
   // The dock tells C++ how thick its surface must be and how much space to reserve.
@@ -229,6 +234,7 @@ class Bridge : public QObject, protected QDBusContext {
   void showingDesktopChanged();
   void dockMetricsChanged();
   void taskMenuAction(const QString& action, int row, int child);
+  void notificationMenuAction(int id, const QString& action);
   void dumpMenuRequested(const QString& target, const QString& path);
   // name: "reveal", "toggle-hiding", "weather-refresh", "debug", …
   void dockCommand(const QString& name, const QVariant& arg);
