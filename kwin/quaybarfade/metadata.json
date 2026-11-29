@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "James Reader"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Quay's top bar in its fade style: blurred at the screen edge, clearing to nothing where it meets the desktop",
+        "EnabledByDefault": false,
+        "Id": "quaybarfade",
+        "License": "GPL",
+        "Name": "Quay Bar Fade",
+        "Version": "0.1"
+    },
+    "X-KDE-Ordering": 60,
+    "X-Plasma-API": "javascript"
+}

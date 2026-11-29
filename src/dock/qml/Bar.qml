@@ -17,6 +17,9 @@ Item {
     // Where popups hang from, below the panels that reserve space at the top.
     readonly property bool reservesSpace: hideMode === "off" || (hideMode !== "dodge" && settings.barReserveSpace)
     readonly property real popupTop: reservesSpace ? 0 : barHeight
+    // "fade": blurred at the screen edge, clearing to nothing at the desktop edge (see bands).
+    readonly property bool fadeStyle: settings.barStyle === "fade"
+    onFadeStyleChanged: updateBlur()
 
     // ---- the focused app ----
     TaskManager.ActivityInfo { id: activityInfo }
@@ -196,9 +199,54 @@ Item {
     function updateBlur() {
         const win = bar.Window.window;
         if (win)
-            bridge.setWindowBlur(win, 0, 0, hideT > 0.02 ? 0 : width, height, 0);
+            bridge.setWindowBlur(win, 0, 0, hideT > 0.02 || fadeStyle ? 0 : width, height, 0);
+        for (let i = 0; i < bands.count; ++i) {
+            const b = bands.objectAt(i);
+            if (b)
+                b.updateBlur();
+        }
     }
     onHideTChanged: if (hideT < 0.03 || hideT > 0.97) updateBlur()
+
+    // ---- the "fade" style's blur ----
+    // KWin's blur is all or nothing for a window, but it fades with the window's opacity. So the
+    // bar sits on thin full-width strips (bandHeight each), each frosted all over, and Quay's
+    // Bar Fade KWin effect (kwin/quaybarfade) gives each strip less opacity the further it is
+    // from the screen edge: blurred at the top, clear where the bar meets the desktop. They're
+    // made with the bar, before it shows, so they stay under it (a later one would cover the
+    // bar's text), and they stay while it exists: click-through, and empty in the frosted style.
+    readonly property int bandHeight: 2
+    Instantiator {
+        id: bands
+        model: Math.ceil(bar.barHeight / bar.bandHeight)
+        delegate: Window {
+            id: band
+            required property int index
+            flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
+            color: "transparent"
+            width: bar.screenWidth
+            height: Math.max(1, Math.min(bar.bandHeight, bar.barHeight - index * bar.bandHeight))
+            onHeightChanged: place()
+            Component.onCompleted: {
+                bridge.setupLayerWindow(band, "quay-bar-band", "top", false);
+                place();
+                visible = true;
+                Qt.callLater(() => {
+                    if (bar.Window.window)
+                        bridge.setLayerScreenLike(band, bar.Window.window);
+                    updateBlur();
+                });
+            }
+            function place() {
+                bridge.placeLayerWindow(band, "top left right", 0, index * bar.bandHeight, 0, 0, -1);
+            }
+            function updateBlur() {
+                if (typeof bridge === "undefined")
+                    return;
+                bridge.setWindowBlur(band, 0, 0, bar.fadeStyle && bar.hideT <= 0.02 ? width : 0, height, 0);
+            }
+        }
+    }
     onWidthChanged: { updateInput(); updateBlur(); }
     onHeightChanged: { updateInput(); updateBlur(); }
     Component.onCompleted: { updateInput(); updateBlur(); updateActive(); bridge.setPointerWatch(followPointer); }
@@ -215,9 +263,19 @@ Item {
 
         Rectangle {
             anchors.fill: parent
+            visible: !bar.fadeStyle
             color: Qt.rgba(0.08, 0.08, 0.10, settings.barOpacity)
         }
+        Rectangle {  // the fade style's tint clears towards the desktop like its blur
+            anchors.fill: parent
+            visible: bar.fadeStyle
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(0.08, 0.08, 0.10, settings.barOpacity) }
+                GradientStop { position: 1; color: Qt.rgba(0.08, 0.08, 0.10, 0) }
+            }
+        }
         Rectangle {  // hairline
+            visible: !bar.fadeStyle
             anchors.bottom: parent.bottom
             width: parent.width
             height: 1

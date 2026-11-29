@@ -32,6 +32,22 @@ FormCard.FormCardPage {
             onMoved: (v) => settings.barHeight = Math.round(v)
         }
         FormCard.FormDelegateSeparator {}
+        FormCard.FormComboBoxDelegate {
+            readonly property var choices: [
+                { text: "Frosted", value: "frosted" },
+                { text: "Fade to the desktop", value: "fade" }
+            ]
+            text: "Style"
+            description: settings.barStyle === "fade"
+                ? "Blurred at the screen edge, clearing to nothing where it meets the desktop (Quay's Bar Fade KWin effect)."
+                : "Blurred all over, with a hairline along the bottom."
+            model: choices
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, choices.findIndex(c => c.value === settings.barStyle))
+            onActivated: settings.barStyle = currentValue
+        }
+        FormCard.FormDelegateSeparator {}
         SliderRow {
             text: "Background opacity"
             description: "It's frosted, so what's behind it shows through blurred."

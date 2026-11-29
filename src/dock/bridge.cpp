@@ -705,6 +705,10 @@ void Bridge::showBarMenu(QObject* window, qreal x, qreal y) {
   menu->addSection(QIcon(":/quay/icons/quay.svg"), "Quay");
   menu->addAction(QIcon::fromTheme("configure"), "Quay Settings…", this, [this] { showSettings(); });
   menu->addAction(QIcon::fromTheme("view-split-top-bottom"), "Bar Settings…", this, [this] { showSettings("Bar"); });
+  auto* s = QuaySettings::self();
+  QMenu* style = menu->addMenu(QIcon::fromTheme("preferences-desktop-theme-global"), "Bar Style");
+  addChoices(style, {{"frosted", "Frosted"}, {"fade", "Fade to the Desktop"}}, s->barStyle(),
+             [s](const QString& v) { s->setBarStyle(v); });
   menu->addAction(QIcon::fromTheme("systemsettings"), "System Settings", this,
                   [] { QProcess::startDetached("systemsettings", {}); });
   menu->addSeparator();
