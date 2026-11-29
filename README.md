@@ -36,10 +36,8 @@ See [docs/SHOWBOAT-2026-11-27.md](docs/SHOWBOAT-2026-11-27.md) for the tour with
   the **Quay Notification Fade** KWin effect, `kwin/quaynotify/`, fades the closed popup blur
   and all) or translucent (no blur; hovering brings a fading one back). Right-click a popup for
   its position, style and settings. The control centre lists the notification history.
-- **Top bar styles**: frosted, or **fade to the desktop**: blurred at the screen edge, clearing
-  to nothing where the bar meets the desktop. KWin's blur is all or nothing per window, so the
-  bar sits on thin click-through strips and the **Quay Bar Fade** KWin effect
-  (`kwin/quaybarfade/`) gives each one less opacity (KWin's blur fades with it).
+- **Top bar styles**: acrylic (frosted, with a hairline) or clear (no blur; the tint fades out
+  towards the desktop).
 - **Blur Out** (`kwin/blurout/`): a KWin open/close effect with separate open and close blur,
   scale, curve and fade, and an optional glow.
 - **D-Bus** (`org.kde.Quay /Quay`): `ShowSettings`, `ShowSettingsPage <page>`, `Reveal`,

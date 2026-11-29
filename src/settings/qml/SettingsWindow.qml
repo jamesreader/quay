@@ -63,7 +63,7 @@ Kirigami.ApplicationWindow {
         ["Dock", "Screen edge", "position left right bottom"],
         ["Dock", "Screen", "monitor display multi-monitor main primary second"],
         ["Bar", "Bar screen", "monitor display multi-monitor main primary top bar"],
-        ["Bar", "Bar style", "top bar frosted fade gradient blur transparent clear"],
+        ["Bar", "Bar style", "top bar acrylic frosted blur transparent clear"],
         ["Notifications", "Show notification popups", "notifications popup toast alert message"],
         ["Notifications", "Notification position", "notifications corner top right left bottom centre center"],
         ["Notifications", "Notifications stay for", "notifications timeout duration seconds countdown"],

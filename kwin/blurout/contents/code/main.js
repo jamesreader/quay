@@ -78,10 +78,8 @@ class BlurOutEffect {
         if (!window.managed) {
             return false;
         }
-        // Quay's notification popups have their own fade (the quaynotify effect), and the top
-        // bar's fade-style strips (2 px tall) should just be there.
-        if (window.windowClass === "quay quay" && window.caption === ""
-            && (Math.round(window.width) === 408 || window.height <= 2)) {
+        // Quay's notification popups have their own fade (the quaynotify effect).
+        if (window.windowClass === "quay quay" && window.caption === "" && Math.round(window.width) === 408) {
             return false;
         }
         return window.normalWindow || window.dialog;

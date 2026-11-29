@@ -3,8 +3,8 @@
 #   ~/.local/bin/quay                       the dock (QML compiled in)
 #   ~/.local/share/applications/quay.desktop  launcher entry + KWin's permission for it
 #   ~/.local/share/icons/hicolor/…/quay.svg the icon
-#   ~/.local/share/kwin-wayland/effects/blurout, …/quaynotify, …/quaybarfade  Blur Out and
-#                                           Quay's fades, copied (not linked), so work in
+#   ~/.local/share/kwin-wayland/effects/blurout, …/quaynotify  Blur Out and the notification
+#                                           fade, copied (not linked), so work in
 #                                           progress in this checkout never reaches KWin
 #   ~/.local/share/plasma/systemsettings/externalmodules/quay.desktop  Quay in System Settings
 #   ~/.config/systemd/user/quay.service     starts it at login, restarts it if it crashes
@@ -60,11 +60,11 @@ DESKTOP
 gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 kbuildsycoca6 >/dev/null 2>&1 || true
 
-# KWin effects (Blur Out, Quay Notification Fade, Quay Bar Fade): replace a dev symlink with a
-# copy, then have KWin reload any that are loaded. Quay itself turns its two effects on.
+# KWin effects (Blur Out, Quay Notification Fade): replace a dev symlink with a copy, then have
+# KWin reload any that are loaded. Quay itself turns Quay Notification Fade on.
 effects="$HOME/.local/share/kwin-wayland/effects"
 mkdir -p "$effects"
-for fx in blurout quaynotify quaybarfade; do
+for fx in blurout quaynotify; do
   [[ -L "$effects/$fx" ]] && rm "$effects/$fx"
   rm -rf "$effects/$fx.new"
   cp -r "$root/kwin/$fx" "$effects/$fx.new"

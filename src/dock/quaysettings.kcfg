@@ -449,7 +449,7 @@
       <min>0</min><max>1500</max>
     </entry>
     <entry name="BarStyle" type="String">
-      <label>frosted (blurred all over) or fade (blurred at the screen edge, clearing to nothing where it meets the desktop; uses the quaybarfade KWin effect)</label>
+      <label>frosted ("Acrylic": blurred all over) or fade ("Clear": no blur, the tint fades out towards the desktop)</label>
       <default>frosted</default>
     </entry>
     <entry name="BarOpacity" type="Double">

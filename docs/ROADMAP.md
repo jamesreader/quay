@@ -89,13 +89,12 @@ the fade time (quickly if the pointer is on it: a dismissal). It recognises the 
 translucent style has no blur, so Quay fades it and hovering brings it back.
 Not done: job progress (file copies); Plasma's model has it.
 
-Done 29 Nov: a "fade to the desktop" bar style (Settings → Top Bar → Style, or the bar's
-right-click menu). KWin can't blur part of a window more than another, but its blur fades with
-the window's opacity, so Bar.qml keeps 2 px full-width strips under the bar (made before the
-bar shows, so they stay under it; click-through with an empty input region; no blur in the
-frosted style), and the Quay Bar Fade KWin effect (`kwin/quaybarfade`, on only while the style
-is chosen) sets each strip's opacity from 1 at the screen edge to 0 at the bar's bottom edge.
-The tint fades the same way.
+Done 29 Nov: two bar styles, Acrylic (frosted) and Clear (no blur; the tint fades out towards
+the desktop), in Settings → Top Bar → Style or the bar's right-click menu. A blur that clears
+towards the desktop was tried and dropped: KWin blurs a window's region at one strength but
+fades the blur with the window's opacity, so the bar sat on blurred strip windows whose
+opacity a KWin effect graded. 2 px strips got no blur at all (at the default strength KWin
+needs a region roughly 8 px or more tall), and 8 px strips looked just like plain acrylic.
 
 ## Next
 - **The dock on every screen at once.** Today the dock and bar each pick one screen. Needs

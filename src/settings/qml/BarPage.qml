@@ -34,13 +34,13 @@ FormCard.FormCardPage {
         FormCard.FormDelegateSeparator {}
         FormCard.FormComboBoxDelegate {
             readonly property var choices: [
-                { text: "Frosted", value: "frosted" },
-                { text: "Fade to the desktop", value: "fade" }
+                { text: "Acrylic", value: "frosted" },
+                { text: "Clear", value: "fade" }
             ]
             text: "Style"
             description: settings.barStyle === "fade"
-                ? "Blurred at the screen edge, clearing to nothing where it meets the desktop (Quay's Bar Fade KWin effect)."
-                : "Blurred all over, with a hairline along the bottom."
+                ? "No blur: the tint fades out towards the desktop, so it clears to nothing where the bar meets it."
+                : "Frosted (blurred) all over, with a hairline along the bottom."
             model: choices
             textRole: "text"
             valueRole: "value"

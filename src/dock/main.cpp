@@ -297,20 +297,6 @@ int main(int argc, char** argv) {
     };
     syncFade();
     QObject::connect(QuaySettings::self(), &QuaySettings::NotificationFadeMsChanged, &app, syncFade);
-
-    // The top bar's fade style needs Quay Bar Fade (kwin/quaybarfade): on only while it's chosen.
-    auto syncBarFade = [&kwin] {
-      const bool on = QuaySettings::barEnabled() && QuaySettings::barStyle() == "fade";
-      if (on) {
-        kwin.setValue("Effect-quaybarfade", "BarHeight", QuaySettings::barHeight(), "quaybarfade");
-        kwin.setValue("Effect-quaybarfade", "BandHeight", 2, "quaybarfade");
-      }
-      if (on != kwin.effectEnabled("quaybarfade", false)) kwin.setEffectEnabled("quaybarfade", on);
-    };
-    syncBarFade();
-    QObject::connect(QuaySettings::self(), &QuaySettings::BarStyleChanged, &app, syncBarFade);
-    QObject::connect(QuaySettings::self(), &QuaySettings::BarHeightChanged, &app, syncBarFade);
-    QObject::connect(QuaySettings::self(), &QuaySettings::BarEnabledChanged, &app, syncBarFade);
   }
 
   Bridge bridge(&view, &icons, &kwin, &presets, &trash);
