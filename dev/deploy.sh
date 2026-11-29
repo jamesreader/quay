@@ -3,7 +3,8 @@
 #   ~/.local/bin/quay                       the dock (QML compiled in)
 #   ~/.local/share/applications/quay.desktop  launcher entry + KWin's permission for it
 #   ~/.local/share/icons/hicolor/…/quay.svg the icon
-#   ~/.local/share/kwin-wayland/effects/blurout  Blur Out, copied (not linked), so work in
+#   ~/.local/share/kwin-wayland/effects/blurout, …/quaynotify  Blur Out and the notification
+#                                           fade, copied (not linked), so work in
 #                                           progress in this checkout never reaches KWin
 #   ~/.local/share/plasma/systemsettings/externalmodules/quay.desktop  Quay in System Settings
 #   ~/.config/systemd/user/quay.service     starts it at login, restarts it if it crashes
@@ -59,19 +60,22 @@ DESKTOP
 gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 kbuildsycoca6 >/dev/null 2>&1 || true
 
-# Blur Out: replace a dev symlink with a copy, then have KWin reload it.
+# KWin effects (Blur Out, Quay Notification Fade): replace a dev symlink with a copy, then have
+# KWin reload any that are loaded. Quay itself turns Quay Notification Fade on.
 effects="$HOME/.local/share/kwin-wayland/effects"
 mkdir -p "$effects"
-[[ -L "$effects/blurout" ]] && rm "$effects/blurout"
-rm -rf "$effects/blurout.new"
-cp -r "$root/kwin/blurout" "$effects/blurout.new"
-rm -rf "$effects/blurout"
-mv "$effects/blurout.new" "$effects/blurout"
-if [[ "$(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded blurout 2>/dev/null)" == "true" ]]; then
-  qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect blurout >/dev/null
-  qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect blurout >/dev/null
-fi
-echo "installed Blur Out to $effects/blurout"
+for fx in blurout quaynotify; do
+  [[ -L "$effects/$fx" ]] && rm "$effects/$fx"
+  rm -rf "$effects/$fx.new"
+  cp -r "$root/kwin/$fx" "$effects/$fx.new"
+  rm -rf "$effects/$fx"
+  mv "$effects/$fx.new" "$effects/$fx"
+  if [[ "$(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded $fx 2>/dev/null)" == "true" ]]; then
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $fx >/dev/null
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect $fx >/dev/null
+  fi
+  echo "installed KWin effect $fx to $effects/$fx"
+done
 
 units="$HOME/.config/systemd/user"
 mkdir -p "$units"

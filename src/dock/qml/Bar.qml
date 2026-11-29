@@ -518,6 +518,7 @@ Item {
         ControlCenter {
             id: ccView
             anchors.fill: parent
+            onRequestClose: ccPopup.dismiss()
         }
     }
 

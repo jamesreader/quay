@@ -5,7 +5,8 @@ import org.kde.bluezqt as BluezQt
 import org.kde.notificationmanager as NotificationManager
 import org.kde.plasma.private.mpris as Mpris
 
-// The control centre popover: quick toggles, display and sound, and what's playing.
+// The control centre popover: quick toggles, display and sound, what's playing and the
+// notification history.
 // Built on Plasma's own models (network, Bluetooth, notifications, media) plus `controls`
 // (sound through wpctl, brightness through KDE's ScreenBrightness service).
 Item {
@@ -20,6 +21,39 @@ Item {
         live: true
     }
     Mpris.Mpris2Model { id: media }
+
+    // Notification history: everything Quay's notification service still holds (popups that
+    // ran out, ones that never popped up because of Do Not Disturb), newest first. It lives in
+    // the service, so a restart of Quay empties it.
+    NotificationManager.Notifications {
+        id: history
+        showExpired: true
+        showDismissed: true
+        showJobs: false
+        sortMode: NotificationManager.Notifications.SortByDate
+        sortOrder: Qt.DescendingOrder
+        groupMode: NotificationManager.Notifications.GroupDisabled
+        blacklistedDesktopEntries: notifications.historyBlacklistedApplications
+        blacklistedNotifyRcNames: notifications.historyBlacklistedServices
+        urgencies: NotificationManager.Notifications.CriticalUrgency | NotificationManager.Notifications.NormalUrgency
+                   | (notifications.lowPriorityHistory ? NotificationManager.Notifications.LowUrgency : 0)
+    }
+    property double now: Date.now()
+    // "now", "5 min", "2 h", then the time, then the date.
+    function ago(when) {
+        if (!when || isNaN(when.getTime()))
+            return "";
+        const mins = Math.floor((now - when.getTime()) / 60000);
+        if (mins < 1) return "now";
+        if (mins < 60) return mins + " min";
+        if (mins < 6 * 60) return Math.floor(mins / 60) + " h";
+        const d = new Date(now);
+        return when.toDateString() === d.toDateString() ? Qt.formatTime(when, Locale.ShortFormat)
+                                                        : Qt.formatDate(when, "d MMM");
+    }
+
+    // Asks the bar to close the popover (after opening an app from a notification).
+    signal requestClose()
 
     readonly property bool dnd: notifications.notificationsInhibitedUntil !== undefined
                                 && notifications.notificationsInhibitedUntil > new Date()
@@ -38,8 +72,10 @@ Item {
     // The bar calls this each time the popover opens (the item itself stays visible).
     function opened() {
         powerError = "";
+        now = Date.now();
         refresh();
     }
+    Timer { interval: 30000; repeat: true; running: cc.visible; onTriggered: cc.now = Date.now() }
     Component.onCompleted: refresh()
     Timer {
         id: refreshSoon
@@ -378,6 +414,147 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: if (cc.player) cc.player[modelData[1]]()
+                        }
+                    }
+                }
+            }
+        }
+
+        Card {
+            id: historyCard
+            Text { text: "Notifications"; color: "white"; font.pixelSize: 13; font.weight: Font.DemiBold }
+            Rectangle {
+                anchors.right: parent.right
+                y: -3
+                visible: history.count > 0
+                width: clearText.implicitWidth + 16
+                height: 22
+                radius: 11
+                color: clearArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.08)
+                Text { id: clearText; anchors.centerIn: parent; text: "Clear All"; color: "white"; font.pixelSize: 11 }
+                MouseArea {
+                    id: clearArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        // Expired ones go with clear(); ones still showing as popups are closed too.
+                        history.clear(NotificationManager.Notifications.ClearExpired);
+                        for (let i = history.count - 1; i >= 0; --i)
+                            history.close(history.index(i, 0));
+                    }
+                }
+            }
+            Text {
+                y: 24
+                visible: history.count === 0
+                text: cc.dnd ? "No notifications (Do Not Disturb is on)" : "No notifications"
+                color: Qt.rgba(1, 1, 1, 0.5)
+                font.pixelSize: 12
+            }
+            ListView {
+                id: historyList
+                y: 26
+                visible: history.count > 0
+                width: parent.width
+                height: Math.min(contentHeight, 330)
+                clip: true
+                spacing: 4
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height
+                model: history
+                Controls.ScrollBar.vertical: Controls.ScrollBar { policy: historyList.interactive ? Controls.ScrollBar.AsNeeded : Controls.ScrollBar.AlwaysOff }
+                delegate: Rectangle {
+                    id: entry
+                    required property var model
+                    required property int index
+                    width: historyList.width
+                    height: entryColumn.implicitHeight + 14
+                    radius: 9
+                    color: entryArea.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(1, 1, 1, 0.04)
+                    MouseArea {
+                        id: entryArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: entry.model.hasDefaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if (!entry.model.hasDefaultAction)
+                                return;
+                            history.invokeDefaultAction(history.index(entry.index, 0), NotificationManager.Notifications.Close);
+                            cc.requestClose();
+                        }
+                    }
+                    Column {
+                        id: entryColumn
+                        x: 9
+                        y: 7
+                        width: parent.width - 18
+                        spacing: 2
+                        Item {
+                            width: parent.width
+                            height: 16
+                            Image {
+                                id: entryIcon
+                                width: 14; height: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                source: "image://icon/" + (entry.model.applicationIconName || "preferences-desktop-notification-bell")
+                                sourceSize: Qt.size(28, 28)
+                            }
+                            Text {
+                                anchors.left: entryIcon.right
+                                anchors.leftMargin: 6
+                                anchors.right: whenText.left
+                                anchors.rightMargin: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: entry.model.applicationName || ""
+                                color: Qt.rgba(1, 1, 1, 0.55)
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                id: whenText
+                                anchors.right: closeEntry.left
+                                anchors.rightMargin: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: cc.ago(entry.model.updated || entry.model.created)
+                                color: Qt.rgba(1, 1, 1, 0.45)
+                                font.pixelSize: 11
+                            }
+                            Rectangle {
+                                id: closeEntry
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 18; height: 18; radius: 9
+                                opacity: entryArea.containsMouse || closeEntryArea.containsMouse ? 1 : 0
+                                color: closeEntryArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : "transparent"
+                                Text { anchors.centerIn: parent; text: "✕"; color: "white"; font.pixelSize: 10 }
+                                MouseArea {
+                                    id: closeEntryArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: history.close(history.index(entry.index, 0))
+                                }
+                            }
+                        }
+                        Text {
+                            width: parent.width
+                            visible: text !== ""
+                            text: entry.model.summary || ""
+                            color: "white"
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            width: parent.width
+                            visible: text !== ""
+                            text: entry.model.body || ""
+                            color: Qt.rgba(1, 1, 1, 0.75)
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            textFormat: Text.StyledText
                         }
                     }
                 }

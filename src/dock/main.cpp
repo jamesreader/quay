@@ -288,6 +288,17 @@ int main(int argc, char** argv) {
     presets.saveCurrent("My Quay", "Your dock exactly as you had tuned it on 27 November 2026.");
   }
 
+  // Acrylic notification popups fade out through Quay's own KWin effect (kwin/quaynotify,
+  // installed by deploy.sh): keep it on and tell it the fade time.
+  if (!QUAY_DEV_BUILD) {
+    if (!kwin.effectEnabled("quaynotify", false)) kwin.setEffectEnabled("quaynotify", true);
+    auto syncFade = [&kwin] {
+      kwin.setValue("Effect-quaynotify", "FadeMs", QuaySettings::notificationFadeMs(), "quaynotify");
+    };
+    syncFade();
+    QObject::connect(QuaySettings::self(), &QuaySettings::NotificationFadeMsChanged, &app, syncFade);
+  }
+
   Bridge bridge(&view, &icons, &kwin, &presets, &trash);
   view.rootContext()->setContextProperty("bridge", &bridge);
   view.rootContext()->setContextProperty("settings", QuaySettings::self());

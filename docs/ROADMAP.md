@@ -80,8 +80,14 @@ Done 29 Nov: notifications. With no Plasma panel, nothing ran `org.freedesktop.N
 server from libnotificationmanager (`Server::self().init()`, looked up at run time, so no
 plasma-workspace-dev) and shows popups itself (`NotificationPopups.qml`,
 `NotificationPopup.qml`): corner, duration, fade and countdown in Settings → Notifications.
-Not done: a history list (missed notifications, e.g. during Do Not Disturb) and job progress
-(file copies); Plasma's model has both.
+Then: a history list in the control centre (Plasma's own filters apply: `/etc/xdg/plasmanotifyrc`
+keeps "other applications", senders with no desktop entry such as notify-send, out of it), and
+two popup styles. KWin can't fade a window's own blur, so the acrylic style closes the popup
+when its countdown ends and Quay's KWin effect `kwin/quaynotify` fades the closed window over
+the fade time (quickly if the pointer is on it: a dismissal). It recognises the popups by class
+"quay quay", no caption and a width of exactly 408 px; Blur Out leaves them alone. The
+translucent style has no blur, so Quay fades it and hovering brings it back.
+Not done: job progress (file copies); Plasma's model has it.
 
 ## Next
 - **The dock on every screen at once.** Today the dock and bar each pick one screen. Needs

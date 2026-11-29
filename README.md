@@ -32,8 +32,10 @@ See [docs/SHOWBOAT-2026-11-27.md](docs/SHOWBOAT-2026-11-27.md) for the tour with
   presets, an app picker, weather location search and KWin screen-edge controls.
 - **Notifications**: Quay runs Plasma's own notification service (no Plasma panel needed), so
   Do Not Disturb and per-app settings in System Settings apply. Its popups sit in a corner you
-  choose, with a countdown bar and a slow fade; hover holds one and brings back a fading one.
-  Right-click a popup for its position and settings.
+  choose, with a countdown bar and a slow fade; hover holds one. Two styles: acrylic (frosted;
+  the **Quay Notification Fade** KWin effect, `kwin/quaynotify/`, fades the closed popup blur
+  and all) or translucent (no blur; hovering brings a fading one back). Right-click a popup for
+  its position, style and settings. The control centre lists the notification history.
 - **Blur Out** (`kwin/blurout/`): a KWin open/close effect with separate open and close blur,
   scale, curve and fade, and an optional glow.
 - **D-Bus** (`org.kde.Quay /Quay`): `ShowSettings`, `ShowSettingsPage <page>`, `Reveal`,

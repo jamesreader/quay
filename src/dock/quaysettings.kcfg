@@ -399,6 +399,15 @@
       <default>2500</default>
       <min>0</min><max>10000</max>
     </entry>
+    <entry name="NotificationStyle" type="String">
+      <label>acrylic (frosted; KWin's quaynotify effect fades it out after it closes) or translucent (no blur; Quay fades it and hovering brings it back)</label>
+      <default>acrylic</default>
+    </entry>
+    <entry name="NotificationOpacity" type="Double">
+      <label>How opaque a popup is while it shows</label>
+      <default>0.9</default>
+      <min>0.3</min><max>1.0</max>
+    </entry>
     <entry name="NotificationCountdown" type="Bool">
       <label>Show the countdown bar on popups</label>
       <default>true</default>

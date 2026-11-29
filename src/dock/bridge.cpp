@@ -743,6 +743,10 @@ void Bridge::showNotificationMenu(QObject* window, qreal x, qreal y, const QVari
   addChoices(position, {{"top-right", "Top Right"}, {"top-left", "Top Left"}, {"top-center", "Top Centre"},
                         {"bottom-right", "Bottom Right"}, {"bottom-left", "Bottom Left"}},
              s->notificationPosition(), [s](const QString& v) { s->setNotificationPosition(v); });
+  QMenu* style = menu->addMenu(QIcon::fromTheme("preferences-desktop-theme-global"), "Style");
+  addChoices(style, {{"acrylic", "Acrylic (frosted, fades out after it closes)"},
+                     {"translucent", "Translucent (no blur, hover brings a fading one back)"}},
+             s->notificationStyle(), [s](const QString& v) { s->setNotificationStyle(v); });
   addToggle(menu, "chronometer", "Show Countdown", s->notificationCountdown(),
             [s](bool on) { s->setNotificationCountdown(on); });
   menu->addAction(QIcon::fromTheme("configure"), "Notification Popup Settings…", this,

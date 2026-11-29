@@ -45,7 +45,7 @@ FormCard.FormCardPage {
         SliderRow {
             enabled: settings.notificationPopups
             text: "Then fade away over"
-            description: "Hover a fading popup to bring it back."
+            description: settings.notificationStyle === "translucent" ? "Hover a fading popup to bring it back." : ""
             from: 0; to: 6000; stepSize: 100
             displayScale: 0.001; decimals: 1
             unit: " s"
@@ -53,6 +53,34 @@ FormCard.FormCardPage {
             value: settings.notificationFadeMs
             defaultValue: settings.defaultNotificationFadeMsValue
             onMoved: (v) => settings.notificationFadeMs = Math.round(v)
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormComboBoxDelegate {
+            readonly property var choices: [
+                { text: "Acrylic", value: "acrylic" },
+                { text: "Translucent", value: "translucent" }
+            ]
+            enabled: settings.notificationPopups
+            text: "Style"
+            description: settings.notificationStyle === "translucent"
+                ? "No blur, so Quay fades the popup itself: hover a fading one to bring it back."
+                : "Frosted, like the rest of Quay. Once the countdown ends it closes and KWin fades it out, blur and all (Quay's Notification Fade effect), so it can't be brought back."
+            model: choices
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: Math.max(0, choices.findIndex(c => c.value === settings.notificationStyle))
+            onActivated: settings.notificationStyle = currentValue
+        }
+        FormCard.FormDelegateSeparator {}
+        SliderRow {
+            enabled: settings.notificationPopups
+            text: "Opacity"
+            description: "How see-through the card is while it shows."
+            from: 0.3; to: 1; stepSize: 0.05
+            displayScale: 100; unit: "%"
+            value: settings.notificationOpacity
+            defaultValue: settings.defaultNotificationOpacityValue
+            onMoved: (v) => settings.notificationOpacity = v
         }
         FormCard.FormDelegateSeparator {}
         FormCard.FormSwitchDelegate {
@@ -76,7 +104,7 @@ FormCard.FormCardPage {
         FormCard.FormButtonDelegate {
             icon.name: "systemsettings"
             text: "Open Notifications in System Settings"
-            description: "Do Not Disturb (also in the control centre), which apps can pop up, low-priority and critical notifications, sounds."
+            description: "Do Not Disturb (also in the control centre), which apps can pop up and which are kept in the history (the control centre lists it), low-priority and critical notifications, sounds."
             onClicked: bridge.openSystemSettings("kcm_notifications")
         }
     }

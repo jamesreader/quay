@@ -3,12 +3,17 @@ import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import org.kde.notificationmanager as NotificationManager
 
-// One notification popup: a frosted card in its own layer-shell window. NotificationPopups.qml
-// makes one per popup row of Plasma's notification model and stacks them in a corner.
+// One notification popup: a card in its own layer-shell window. NotificationPopups.qml makes
+// one per popup row of Plasma's notification model and stacks them in a corner.
 //   Life: a countdown bar drains (hover holds it), then the card fades slowly away and the
-//   notification is marked expired (it stays in Plasma's history). Hovering a fading card
-//   brings it back with a full countdown. Critical and resident notifications, and ones the
-//   app asked to keep, have no countdown: they stay until dismissed.
+//   notification is marked expired (it stays in Plasma's history). Critical and resident
+//   notifications, and ones the app asked to keep, have no countdown: they stay until dismissed.
+//   Two styles (Settings → Notifications → Style):
+//   - acrylic: frosted (KWin blur). A window can't fade its own blur, so when the countdown
+//     ends the popup closes at once and KWin's quaynotify effect (kwin/quaynotify) fades the
+//     closed window, blur and all. It can't be brought back once it's going.
+//   - translucent: no blur, so Quay fades the card itself, and hovering a fading popup brings
+//     it back with a full countdown.
 Window {
     id: popup
 
@@ -16,6 +21,9 @@ Window {
     required property int index
     required property var model
 
+    // The window is 372 + 2 × 18 = 408 px wide: the quaynotify KWin effect (and Blur Out, which
+    // leaves these alone) recognise Quay's notification windows by that width. Change both
+    // together (kwinrc [Effect-quaynotify] NotificationWidth).
     readonly property real pad: 18       // room for the shadow
     readonly property real cardWidth: 372
     readonly property real cardHeight: card.height
@@ -31,6 +39,9 @@ Window {
     property bool closing: false         // dismissed: a quick fade, then gone
     readonly property bool fading: fadeAnim.running
     readonly property bool hovered: hover.hovered
+    readonly property real restOpacity: settings.notificationOpacity
+    readonly property bool acrylic: settings.notificationStyle !== "translucent"
+    onAcrylicChanged: updateBlur()
 
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     color: "transparent"
@@ -69,10 +80,12 @@ Window {
         updateBlur();
     }
 
+    // Acrylic: KWin's blur behind the card. It stays on as the window closes; quaynotify fades
+    // the whole closed window, blur included.
     function updateBlur() {
         if (typeof bridge === "undefined")   // a late call while QML reloads
             return;
-        if (visible && !fading && !closing)
+        if (acrylic && visible)
             bridge.setWindowBlur(popup, pad, pad, cardWidth, card.height, card.radius);
         else
             bridge.setWindowBlur(popup, 0, 0, 0, 0, 0);
@@ -94,14 +107,29 @@ Window {
     }
 
     // Gone for good: dismissed by the user (quick) or expired (after the slow fade).
+    // Acrylic closes the window at once; quaynotify fades it (quickly: the pointer is on it).
     function dismiss() {
         if (closing)
             return;
         closing = true;
         countdown.stop();
         fadeAnim.stop();
-        updateBlur();
-        closeAnim.restart();
+        if (acrylic)
+            notes.model.close(modelIndex());
+        else
+            closeAnim.restart();
+    }
+
+    // The countdown ran out: translucent fades here, acrylic hands the fade to quaynotify.
+    function timeUp() {
+        if (closing)
+            return;
+        if (!acrylic) {
+            fadeAnim.start();
+            return;
+        }
+        closing = true;
+        notes.model.expire(modelIndex());
     }
 
     // The app replaced it (new text, progress): show the new content with a fresh countdown.
@@ -133,34 +161,34 @@ Window {
         property: "progress"
         to: 0
         onFinished: if (popup.progress <= 0.001 && !popup.closing)
-            fadeAnim.start()
+            popup.timeUp()
     }
 
-    function updateBlurLater() { Qt.callLater(updateBlur); }
-
-    // The slow fade once the countdown is out. The blur goes off as it starts (KWin can't fade
-    // a blur), and the card darkens a little to make up for it.
-    ParallelAnimation {
+    // The slow fade once the countdown is out, from wherever the card's opacity is.
+    NumberAnimation {
         id: fadeAnim
-        NumberAnimation { target: card; property: "opacity"; to: 0; duration: settings.notificationFadeMs; easing.type: Easing.InOutSine }
-        NumberAnimation { target: plate; property: "fill"; to: 0.86; duration: 220 }
+        target: card
+        property: "opacity"
+        to: 0
+        duration: settings.notificationFadeMs
+        easing.type: Easing.InOutSine
         onFinished: if (card.opacity < 0.01 && !popup.closing) {
             popup.closing = true;
             popup.notes.model.expire(popup.modelIndex());
         }
     }
-    onFadingChanged: updateBlurLater()
 
     ParallelAnimation {
         id: reviveAnim
-        NumberAnimation { target: card; property: "opacity"; to: 1; duration: 180; easing.type: Easing.OutCubic }
-        NumberAnimation { target: plate; property: "fill"; to: 0.74; duration: 180 }
+        NumberAnimation { target: card; property: "opacity"; to: popup.restOpacity; duration: 180; easing.type: Easing.OutCubic }
         NumberAnimation { target: popup; property: "progress"; to: 1; duration: 320; easing.type: Easing.OutCubic }
     }
+    // The opacity setting applies at once to popups already showing.
+    onRestOpacityChanged: if (!fadeAnim.running && !closing && !openAnim.running) card.opacity = restOpacity
 
     ParallelAnimation {
         id: openAnim
-        NumberAnimation { target: card; property: "opacity"; to: 1; duration: 200; easing.type: Easing.OutCubic }
+        NumberAnimation { target: card; property: "opacity"; to: popup.restOpacity; duration: 200; easing.type: Easing.OutCubic }
         NumberAnimation { target: card; property: "scale"; to: 1; duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
     }
     SequentialAnimation {
@@ -182,7 +210,6 @@ Window {
                     fadeAnim.stop();
                     countdown.stop();
                     reviveAnim.restart();
-                    popup.updateBlurLater();
                 } else if (countdown.running) {
                     countdown.pause();
                 }
@@ -206,10 +233,9 @@ Window {
 
         Rectangle {
             id: plate
-            property real fill: 0.74
             anchors.fill: parent
             radius: card.radius
-            color: Qt.rgba(0.11, 0.11, 0.13, fill)
+            color: Qt.rgba(0.11, 0.11, 0.13, popup.acrylic ? 0.74 : 0.9)
             border.color: Qt.rgba(1, 1, 1, 0.13)
             border.width: 1
             layer.enabled: true

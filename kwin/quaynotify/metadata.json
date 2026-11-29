@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "James Reader"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Quay's notification popups fade slowly away when they close, blur and all",
+        "EnabledByDefault": false,
+        "Id": "quaynotify",
+        "License": "GPL",
+        "Name": "Quay Notification Fade",
+        "Version": "0.1"
+    },
+    "X-KDE-Ordering": 60,
+    "X-Plasma-API": "javascript"
+}
