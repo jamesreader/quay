@@ -22,6 +22,8 @@
 
 #include <unistd.h>
 
+#include <utility>
+
 #include "bridge.h"
 #include "globalmenu.h"
 
@@ -77,6 +79,14 @@ Tray::Tray(IconStore* icons, GlobalMenu* menus, QObject* parent)
     : QObject(parent), icons_(icons), menus_(menus) {
   auto bus = QDBusConnection::sessionBus();
   hostName_ = QString("org.kde.StatusNotifierHost-%1").arg(getpid());
+  // Apps often send several signals at once, and some (system monitors) send them a few times a
+  // second: reload just the items that changed, at most every 150 ms.
+  reload_.setSingleShot(true);
+  reload_.setInterval(150);
+  connect(&reload_, &QTimer::timeout, this, [this] {
+    const QSet<QString> keys = std::exchange(changed_, {});
+    for (const auto& key : keys) load(key);
+  });
   bus.registerService(hostName_);
   bus.connect(kWatcher, "/StatusNotifierWatcher", kWatcher, "StatusNotifierItemRegistered", this,
               SLOT(onRegistered(QString)));
@@ -118,6 +128,12 @@ void Tray::add(const QString& item) {
   Item it;
   it.service = slash < 0 ? item : item.left(slash);
   it.path = slash < 0 ? "/StatusNotifierItem" : item.mid(slash);
+  if (it.service.startsWith(':')) {
+    it.owner = it.service;
+  } else if (const QDBusReply<QString> owner = QDBusConnection::sessionBus().interface()->serviceOwner(it.service);
+             owner.isValid()) {
+    it.owner = owner.value();
+  }
   items_.insert(item, it);
   order_ << item;
   auto bus = QDBusConnection::sessionBus();
@@ -128,23 +144,42 @@ void Tray::add(const QString& item) {
 }
 
 void Tray::onItemChanged() {
-  // Reload a moment later (apps often send several signals at once).
-  QTimer::singleShot(150, this, [this] {
-    for (const auto& key : std::as_const(order_)) load(key);
-  });
+  // Only the item that sent the signal. (Reloading every item on any signal once kept a slow
+  // Python tray icon so busy answering that its own window froze and its icon was dropped.)
+  bool found = false;
+  if (calledFromDBus()) {
+    const QString sender = message().service(), path = message().path();
+    for (auto it = items_.cbegin(); it != items_.cend(); ++it) {
+      if (it->owner == sender && it->path == path) {
+        changed_.insert(it.key());
+        found = true;
+      }
+    }
+  }
+  if (!found) changed_.unite(QSet<QString>(order_.cbegin(), order_.cend()));  // can't tell: all of them
+  if (!reload_.isActive()) reload_.start();
 }
 
 void Tray::load(const QString& key) {
   if (!items_.contains(key)) return;
-  const Item it = items_.value(key);
+  Item& item = items_[key];
+  if (item.loading) {
+    item.stale = true;
+    return;
+  }
+  item.loading = true;
+  const Item it = item;
   auto get = QDBusMessage::createMethodCall(it.service, it.path, "org.freedesktop.DBus.Properties", "GetAll");
   get << QString(kItem);
   auto* call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(get, 1500), this);
   connect(call, &QDBusPendingCallWatcher::finished, this, [this, key](QDBusPendingCallWatcher* w) {
     w->deleteLater();
-    const QDBusMessage reply = w->reply();
-    if (reply.type() != QDBusMessage::ReplyMessage || !items_.contains(key)) return;
+    if (!items_.contains(key)) return;
     Item& it = items_[key];
+    it.loading = false;
+    if (std::exchange(it.stale, false)) QTimer::singleShot(0, this, [this, key] { load(key); });
+    const QDBusMessage reply = w->reply();
+    if (reply.type() != QDBusMessage::ReplyMessage) return;
     QVariantMap props;
     reply.arguments().first().value<QDBusArgument>() >> props;
     it.props = props;

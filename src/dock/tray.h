@@ -3,16 +3,19 @@
 
 #pragma once
 
+#include <QDBusContext>
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
 class IconStore;
 class GlobalMenu;
 
-class Tray : public QObject {
+class Tray : public QObject, protected QDBusContext {
   Q_OBJECT
   // [{key, id, title, tooltip, icon (an image:// URL), status}] for items that aren't Passive.
   Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged)
@@ -38,9 +41,12 @@ class Tray : public QObject {
  private:
   struct Item {
     QString service, path;
+    QString owner;  // the service's unique bus name, which is what its signals come from
     QVariantMap props;
     QString icon;
     int revision = 0;
+    bool loading = false;  // a GetAll is out: never more than one per item
+    bool stale = false;    // it changed again meanwhile: load once more when that answers
   };
   void registerHost();
   void add(const QString& item);
@@ -52,4 +58,6 @@ class Tray : public QObject {
   QString hostName_;
   QStringList order_;
   QHash<QString, Item> items_;
+  QSet<QString> changed_;  // items to reload when reload_ fires
+  QTimer reload_;
 };
