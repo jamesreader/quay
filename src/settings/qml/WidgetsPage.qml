@@ -93,7 +93,7 @@ FormCard.FormCardPage {
             textItem.color: Kirigami.Theme.negativeTextColor
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Units"
             model: [
                 { text: bridge.imperial ? "From my locale (°F, mph)" : "From my locale (°C, km/h)", value: "auto" },
@@ -106,7 +106,7 @@ FormCard.FormCardPage {
             onActivated: settings.weatherUnits = currentValue
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Animate the sky"
             description: "Always keeps the dock drawing about 25 frames a second while it's on screen; \"While in use\" only animates when you're on the dock."
             model: [
@@ -158,7 +158,7 @@ FormCard.FormCardPage {
             onToggled: settings.calendarWeekNumbers = checked
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Clicking the calendar"
             model: page.calendarApps
             textRole: "text"

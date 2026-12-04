@@ -18,7 +18,7 @@ FormCard.FormCardPage {
         cooldown = kwin.value("Windows", "ElectricBorderCooldown", 350);
     }
 
-    component CornerRow: FormCard.FormComboBoxDelegate {
+    component CornerRow: Dropdown {
         id: row
         property string key
         readonly property var choices: [{ name: "Nothing", id: "none" }].concat(bridge.systemActionList())

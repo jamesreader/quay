@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import "NoWheel.js" as NoWheel
 
 // A label, the current value, a reset button (when it differs from the default) and a
 // continuous slider. Reports changes while dragging, so the dock follows live.
@@ -49,6 +50,7 @@ ColumnLayout {
 
     Controls.Slider {
         id: slider
+        Component.onCompleted: NoWheel.off(slider)   // the wheel scrolls the page instead
         Layout.fillWidth: true
         from: line.from
         to: line.to

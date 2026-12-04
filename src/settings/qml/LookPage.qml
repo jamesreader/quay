@@ -1,12 +1,13 @@
 import QtQuick
 import org.kde.kirigamiaddons.formcard as FormCard
+import "NoWheel.js" as NoWheel
 
 FormCard.FormCardPage {
     title: "Look"
 
     FormCard.FormHeader { title: "Background" }
     FormCard.FormCard {
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             id: bg
             text: "Dock background"
             model: [
@@ -57,7 +58,7 @@ FormCard.FormCardPage {
 
     FormCard.FormHeader { title: "Running indicator" }
     FormCard.FormCard {
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Style"
             model: [
                 { text: "A dot", value: "dot" },
@@ -128,7 +129,7 @@ FormCard.FormCardPage {
 
     FormCard.FormHeader { title: "Names" }
     FormCard.FormCard {
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Label style"
             model: [
                 { text: "Pill with a pointer", value: "pill" },
@@ -144,6 +145,7 @@ FormCard.FormCardPage {
     FormCard.FormHeader { title: "Launchpad" }
     FormCard.FormCard {
         FormCard.FormSpinBoxDelegate {
+            Component.onCompleted: NoWheel.off(this)   // the wheel scrolls the page instead
             label: "Icon size (px)"
             from: 32; to: 192; stepSize: 8
             value: settings.launchpadIconSize
@@ -168,7 +170,7 @@ FormCard.FormCardPage {
             defaultValue: settings.defaultCornerRadiusValue
             onMoved: (v) => settings.cornerRadius = Math.round(v)
         }
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             enabled: settings.roundedCorners
             text: "On"
             model: [ { text: "Every screen", value: "all" }, { text: "The main screen only", value: "main" } ]

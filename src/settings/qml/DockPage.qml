@@ -6,7 +6,7 @@ FormCard.FormCardPage {
 
     FormCard.FormHeader { title: "Position" }
     FormCard.FormCard {
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [{ label: "Main screen (follows KDE's main display)", name: "primary" }].concat(bridge.screenList())
             text: "Screen"
             model: choices
@@ -16,7 +16,7 @@ FormCard.FormCardPage {
             onActivated: settings.dockScreen = currentValue
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Screen edge"
             description: "The dock runs along this edge of the screen."
             model: [

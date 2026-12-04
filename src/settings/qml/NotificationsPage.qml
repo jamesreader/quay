@@ -13,7 +13,7 @@ FormCard.FormCardPage {
             onToggled: settings.notificationPopups = checked
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [
                 { text: "Top right", value: "top-right" },
                 { text: "Top left", value: "top-left" },
@@ -55,7 +55,7 @@ FormCard.FormCardPage {
             onMoved: (v) => settings.notificationFadeMs = Math.round(v)
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [
                 { text: "Acrylic", value: "acrylic" },
                 { text: "Translucent", value: "translucent" }

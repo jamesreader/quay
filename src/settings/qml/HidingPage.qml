@@ -8,7 +8,7 @@ FormCard.FormCardPage {
 
     FormCard.FormHeader { title: "When the dock hides" }
     FormCard.FormCard {
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Hide the dock"
             description: "Push the pointer against the screen edge to bring it back."
             model: [
@@ -56,7 +56,7 @@ FormCard.FormCardPage {
     FormCard.FormHeader { title: "Animation" }
     FormCard.FormCard {
         enabled: hiding
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "How it goes"
             description: settings.hideStyle === "ghost"
                          ? "It stays where it is, faded right down; hover it and it fades back to solid."
@@ -113,7 +113,7 @@ FormCard.FormCardPage {
     FormCard.FormHeader { title: "The edge" }
     FormCard.FormCard {
         enabled: hiding
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Reveal it from"
             model: [
                 { text: "Only the part of the edge where the dock is", value: "dock" },

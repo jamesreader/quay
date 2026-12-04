@@ -1,5 +1,6 @@
 import QtQuick
 import org.kde.kirigamiaddons.formcard as FormCard
+import "NoWheel.js" as NoWheel
 
 FormCard.FormCardPage {
     title: "Top Bar"
@@ -13,7 +14,7 @@ FormCard.FormCardPage {
             onToggled: settings.barEnabled = checked
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [{ label: "Main screen (follows KDE's main display)", name: "primary" }].concat(bridge.screenList())
             text: "Screen"
             model: choices
@@ -32,7 +33,7 @@ FormCard.FormCardPage {
             onMoved: (v) => settings.barHeight = Math.round(v)
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [
                 { text: "Acrylic", value: "frosted" },
                 { text: "Clear", value: "fade" }
@@ -58,7 +59,7 @@ FormCard.FormCardPage {
             onMoved: (v) => settings.barOpacity = v
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [
                 { text: "Adapt to what's behind it", value: "auto" },
                 { text: "Always light", value: "light" },
@@ -88,7 +89,7 @@ FormCard.FormCardPage {
             onToggled: settings.barReserveSpace = checked
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Hide the bar"
             model: [
                 { text: "Never", value: "off" },
@@ -143,6 +144,7 @@ FormCard.FormCardPage {
             onToggled: settings.barMenuFollowsPointer = checked
         }
         FormCard.FormSpinBoxDelegate {
+            Component.onCompleted: NoWheel.off(this)   // the wheel scrolls the page instead
             enabled: settings.barShowAppMenu && settings.barMenuFollowsPointer
             label: "Rest on a window this long first (ms), so passing over others on the way to the bar doesn't swap the menus"
             from: 0; to: 2000; stepSize: 50

@@ -366,6 +366,7 @@ FormCard.FormCardPage {
                 }
                 Controls.ComboBox {
                     id: systemChoice
+                    wheelEnabled: false   // the wheel scrolls the page instead (NoWheel.js)
                     model: bridge.systemActionList()
                     textRole: "name"
                     valueRole: "id"
@@ -393,7 +394,7 @@ FormCard.FormCardPage {
 
     FormCard.FormHeader { title: "Drawers" }
     FormCard.FormCard {
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "How drawers open"
             description: "Fan works on a dock along the bottom; on the sides it shows as a list."
             model: [
@@ -426,7 +427,7 @@ FormCard.FormCardPage {
 
     FormCard.FormHeader { title: "Folder stacks" }
     FormCard.FormCard {
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             text: "Clicking a folder on the dock"
             description: "A stack shows its files in the drawer style (fan, grid or list, above)."
             model: [
@@ -439,7 +440,7 @@ FormCard.FormCardPage {
             onActivated: settings.folderOpensAs = currentValue
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             enabled: settings.folderOpensAs === "stack"
             text: "Sort the stack by"
             model: [

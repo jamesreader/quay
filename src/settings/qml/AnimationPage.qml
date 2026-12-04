@@ -123,7 +123,7 @@ FormCard.FormCardPage {
             onToggled: { page.animateOpen = checked; page.setBlur("AnimateOpen", checked); }
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [
                 { text: "Classic: blurs inside the window", value: "blur" },
                 { text: "Soft edges: the outline melts into a haze", value: "soft" }
@@ -136,7 +136,7 @@ FormCard.FormCardPage {
             currentIndex: Math.max(0, choices.findIndex(c => c.value === page.closeStyle))
             onActivated: { page.closeStyle = currentValue; page.setBlur("CloseStyle", currentValue); }
         }
-        FormCard.FormComboBoxDelegate {
+        Dropdown {
             readonly property var choices: [
                 { text: "Classic: sharpens inside the window", value: "blur" },
                 { text: "Soft edges: condenses out of a haze", value: "soft" }

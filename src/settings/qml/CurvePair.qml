@@ -28,6 +28,7 @@ FormCard.AbstractFormDelegate {
             Layout.fillWidth: true
             Controls.Label { text: row.firstText }
             Controls.ComboBox {
+                wheelEnabled: false   // the wheel scrolls the page instead (NoWheel.js)
                 Layout.fillWidth: true
                 model: Curves.list
                 textRole: "text"
@@ -44,6 +45,7 @@ FormCard.AbstractFormDelegate {
             Layout.fillWidth: true
             Controls.Label { text: row.secondText }
             Controls.ComboBox {
+                wheelEnabled: false   // the wheel scrolls the page instead (NoWheel.js)
                 Layout.fillWidth: true
                 model: Curves.list
                 textRole: "text"
