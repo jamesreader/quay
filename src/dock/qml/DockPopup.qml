@@ -27,6 +27,7 @@ Window {
     property rect cardRect: Qt.rect(0, 0, 0, 0)
 
     signal hoverLeft()
+    signal closed()   // dismissed and gone (not the brief hide when it moves to another screen)
 
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     color: "transparent"
@@ -136,6 +137,7 @@ Window {
                 popup.visible = false;
                 popup.closing = false;
                 popup.ownerKey = "";
+                popup.closed();
             }
         }
     }

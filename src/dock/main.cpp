@@ -48,6 +48,7 @@
 #include "zones.h"
 #include "globalmenu.h"
 #include "tray.h"
+#include "bluetooth.h"
 #include "controls.h"
 #include "kwineffects.h"
 #include "quaysettings.h"
@@ -332,6 +333,8 @@ int main(int argc, char** argv) {
   view.rootContext()->setContextProperty("tray", &tray);
   Controls controls;
   view.rootContext()->setContextProperty("controls", &controls);
+  Bluetooth bluetooth;
+  view.rootContext()->setContextProperty("bluetooth", &bluetooth);
 
   auto* layer = LayerShellQt::Window::get(&view);
   layer->setScope("dock");  // KWin treats "dock" as a panel: Show Desktop leaves it alone

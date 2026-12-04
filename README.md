@@ -42,6 +42,10 @@ See [docs/SHOWBOAT-2026-11-27.md](docs/SHOWBOAT-2026-11-27.md) for the tour with
   wallpaper or window and white over a dark one (Quay looks at the strip behind the bar every
   few seconds through KWin's screenshot service, which leaves Quay's own windows out). Or set
   it always light or always dark: Bar settings, or right-click the Quay menu → Bar Text.
+- **Bluetooth devices in the control centre**: the Bluetooth tile's switch turns it on and
+  off; its label opens your devices (click to connect or disconnect, right-click to forget)
+  and the ones nearby, found while the list is open, to pair. Quay pairs through its own BlueZ
+  agent, so a code to check shows right there.
 - **Blur Out** (`kwin/blurout/`): a KWin open/close effect with separate open and close blur,
   scale, curve and fade, and an optional glow. Two styles for each direction: classic (blurs
   inside the window) or soft edges (a gaussian blur that spreads past the window's edges, so

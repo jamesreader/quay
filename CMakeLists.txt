@@ -29,6 +29,7 @@ add_executable(quay
     src/dock/support.cpp
     src/dock/globalmenu.cpp
     src/dock/tray.cpp
+    src/dock/bluetooth.cpp
     src/dock/controls.cpp
     src/dock/kwineffects.cpp
     src/dock/corners.cpp

@@ -12,10 +12,47 @@ import org.kde.plasma.private.mpris as Mpris
 Item {
     id: cc
     implicitWidth: 340
-    implicitHeight: column.implicitHeight
+    implicitHeight: page === "bluetooth" ? btPage.implicitHeight : column.implicitHeight
+
+    // "" for the main view, "bluetooth" for the Bluetooth device list.
+    property string page: ""
+    property bool shown: false   // the popover is open: from opened() to closed()
+
+    // While the device list shows, BlueZ looks for devices to pair.
+    readonly property var btAdapter: BluezQt.Manager.usableAdapter
+    readonly property bool btOn: BluezQt.Manager.bluetoothOperational && !BluezQt.Manager.bluetoothBlocked
+    // (Not while pairing: looking slows pairing down.)
+    readonly property bool btPairing: Object.values(bluetooth.busy).includes("pairing")
+    readonly property bool btScan: shown && page === "bluetooth" && btOn && !!btAdapter && btAdapter.powered && !btPairing
+    property var btScanAdapter: null
+    onBtScanChanged: {
+        if (btScan) {
+            btScanAdapter = btAdapter;
+            btAdapter.startDiscovery();
+        } else if (btScanAdapter) {
+            btScanAdapter.stopDiscovery();
+            btScanAdapter = null;
+        }
+    }
+    function showBluetooth() {
+        if (BluezQt.Manager.adapters.length === 0) {
+            bridge.openSystemSettings("kcm_bluetooth");
+            return;
+        }
+        bluetooth.clearErrors();
+        page = "bluetooth";
+    }
+    // The bar calls this once the popover is dismissed (not when it only blinks while moving
+    // to another screen). Back to the main view next time, unless a pairing is still going.
+    function closed() {
+        shown = false;
+        if (!bluetooth.prompt.kind && !btPairing)
+            page = "";
+    }
 
     PlasmaNM.EnabledConnections { id: enabled }
     PlasmaNM.NetworkStatus { id: netStatus }
+    PlasmaNM.AvailableDevices { id: netDevices }   // is there a Wi-Fi card at all?
     NotificationManager.Settings {
         id: notifications
         live: true
@@ -71,6 +108,7 @@ Item {
     }
     // The bar calls this each time the popover opens (the item itself stays visible).
     function opened() {
+        shown = true;
         powerError = "";
         now = Date.now();
         refresh();
@@ -116,6 +154,10 @@ Item {
         property string title
         property string subtitle
         property bool on: false
+        property bool chevron: false   // the label opens a list here, not a settings page
+        property bool available: true  // false: no hardware behind it, so greyed out and inert
+        enabled: available
+        opacity: available ? 1 : 0.4
         signal toggled()
         signal more()
         width: (column.width - 8) / 2
@@ -147,7 +189,7 @@ Item {
         Column {
             anchors.left: knob.right
             anchors.leftMargin: 9
-            anchors.right: parent.right
+            anchors.right: tile.chevron ? chevronText.left : parent.right
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             Text {
@@ -166,7 +208,17 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        MouseArea {  // the label opens the full settings page
+        Text {
+            id: chevronText
+            visible: tile.chevron
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            text: "›"
+            color: Qt.rgba(1, 1, 1, 0.55)
+            font.pixelSize: 18
+        }
+        MouseArea {  // the label opens the full settings page (or the list)
             anchors.left: knob.right
             anchors.right: parent.right
             height: parent.height
@@ -178,26 +230,34 @@ Item {
         id: column
         width: cc.width
         spacing: 8
+        // Hidden by opacity, not `visible`: an invisible Column isn't laid out, so its height
+        // would be stale the moment the popover sizes itself to it.
+        opacity: cc.page === "" ? 1 : 0
+        enabled: cc.page === ""
 
         Row {
             spacing: 8
             Tile {
                 icon: enabled.wirelessEnabled ? "network-wireless" : "network-wireless-disconnected"
                 title: "Wi-Fi"
-                subtitle: !enabled.wirelessHwEnabled ? "No Wi-Fi hardware" : enabled.wirelessEnabled ? "On" : "Off"
-                on: enabled.wirelessEnabled && enabled.wirelessHwEnabled
+                // (wirelessHwEnabled is only the rfkill switch: it reads true with no card at all.)
+                available: netDevices.wirelessDeviceAvailable
+                subtitle: !available ? "No Wi-Fi hardware" : !enabled.wirelessHwEnabled ? "Switched off" : enabled.wirelessEnabled ? "On" : "Off"
+                on: available && enabled.wirelessEnabled && enabled.wirelessHwEnabled
                 onToggled: controls.run("nmcli", ["radio", "wifi", enabled.wirelessEnabled ? "off" : "on"])
                 onMore: bridge.openSystemSettings("kcm_networkmanagement")
             }
             Tile {
                 icon: "preferences-system-bluetooth"
                 title: "Bluetooth"
-                subtitle: BluezQt.Manager.adapters.length === 0 ? "No adapter"
+                available: BluezQt.Manager.adapters.length > 0
+                subtitle: !available ? "No Bluetooth hardware"
                           : BluezQt.Manager.bluetoothBlocked ? "Off"
                           : BluezQt.Manager.connectedDevices.length > 0 ? BluezQt.Manager.connectedDevices.length + " connected" : "On"
-                on: BluezQt.Manager.bluetoothOperational && !BluezQt.Manager.bluetoothBlocked
+                on: cc.btOn
+                chevron: BluezQt.Manager.adapters.length > 0
                 onToggled: BluezQt.Manager.bluetoothBlocked = !BluezQt.Manager.bluetoothBlocked
-                onMore: bridge.openSystemSettings("kcm_bluetooth")
+                onMore: cc.showBluetooth()
             }
         }
         Row {
@@ -224,7 +284,8 @@ Item {
             Tile {
                 icon: "redshift-status-on"
                 title: "Night Light"
-                subtitle: !cc.nightLight.available ? "Not available"
+                available: !!cc.nightLight.available
+                subtitle: !available ? "Not available"
                           : !cc.nightLight.enabled ? "Off"
                           : cc.nightLight.running && cc.nightLight.temperature < 6500 ? "On, " + cc.nightLight.temperature + " K"
                           : "On at sunset"
@@ -568,6 +629,304 @@ Item {
             color: settingsArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.05)
             Text { anchors.centerIn: parent; text: "System Settings…"; color: "white"; font.pixelSize: 12 }
             MouseArea { id: settingsArea; anchors.fill: parent; hoverEnabled: true; onClicked: controls.run("systemsettings", []) }
+        }
+    }
+
+    // ---- The Bluetooth device list (the Bluetooth tile's label opens it) ----
+
+    BluezQt.DevicesModel { id: btDevices }
+    readonly property int btPairedCount: BluezQt.Manager.devices.filter(d => d.paired).length
+    readonly property int btNearbyCount: BluezQt.Manager.devices.filter(d => !d.paired && d.remoteName !== "").length
+
+    component Pill: Rectangle {
+        id: pill
+        property string text
+        property bool primary: false
+        signal clicked()
+        width: pillText.implicitWidth + 20
+        height: 24
+        radius: 12
+        color: primary ? (pillArea.containsMouse ? "#4a9cf5" : "#2f8cf0")
+                       : pillArea.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.1)
+        Text { id: pillText; anchors.centerIn: parent; text: pill.text; color: "white"; font.pixelSize: 11 }
+        MouseArea { id: pillArea; anchors.fill: parent; hoverEnabled: true; onClicked: pill.clicked() }
+    }
+
+    // One device. Click: pair it, or connect or disconnect it. Right click: forget it.
+    component BtDevice: Rectangle {
+        id: row
+        required property var model
+        readonly property var device: model.Device
+        readonly property string path: device ? device.ubi : ""
+        readonly property string name: device ? (device.name || device.address) : ""
+        readonly property string busy: bluetooth.busy[path] || ""
+        readonly property string error: bluetooth.errors[path] || ""
+        property bool forgetting: false   // right-clicked: asking whether to forget it
+        width: parent ? parent.width : 0
+        height: 40
+        radius: 9
+        color: rowArea.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+        MouseArea {
+            id: rowArea
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: (mouse) => {
+                if (!row.device || row.busy)
+                    return;
+                if (mouse.button === Qt.RightButton) {
+                    row.forgetting = row.device.paired && !row.forgetting;
+                } else if (row.forgetting) {
+                    row.forgetting = false;
+                } else if (!row.device.paired) {
+                    bluetooth.pair(row.path);
+                } else if (row.device.connected) {
+                    bluetooth.disconnectDevice(row.path);
+                } else {
+                    bluetooth.connectDevice(row.path);
+                }
+            }
+        }
+        Image {
+            id: rowIcon
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+            width: 20; height: 20
+            source: "image://icon/" + (row.device && row.device.icon ? row.device.icon : "preferences-system-bluetooth")
+            sourceSize: Qt.size(40, 40)
+            opacity: row.device && row.device.paired && !row.device.connected ? 0.55 : 1
+        }
+        Column {
+            anchors.left: rowIcon.right
+            anchors.leftMargin: 10
+            anchors.right: side.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            Text {
+                width: parent.width
+                text: row.forgetting ? "Forget " + row.name + "?" : row.name
+                color: "white"
+                font.pixelSize: 12
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: row.busy === "pairing" ? "Pairing…"
+                      : row.busy === "connecting" ? "Connecting…"
+                      : row.busy === "disconnecting" ? "Disconnecting…"
+                      : row.busy === "forgetting" ? "Forgetting…"
+                      : row.forgetting ? "It will need pairing again"
+                      : row.error !== "" ? row.error
+                      : !row.device ? ""
+                      : row.device.connected ? "Connected" + (row.device.battery ? " · " + row.device.battery.percentage + "%" : "")
+                      : row.device.paired ? "Not connected" : ""
+                color: row.error !== "" && !row.busy ? "#f0b030" : Qt.rgba(1, 1, 1, 0.5)
+                font.pixelSize: 11
+                elide: Text.ElideRight
+            }
+        }
+        Row {
+            id: side
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+            Controls.BusyIndicator {
+                visible: row.busy !== ""
+                running: visible
+                width: 22; height: 22
+            }
+            Pill { visible: row.forgetting; text: "Cancel"; onClicked: row.forgetting = false }
+            Pill {
+                visible: row.forgetting
+                text: "Forget"
+                primary: true
+                onClicked: {
+                    row.forgetting = false;
+                    bluetooth.forget(row.path);
+                }
+            }
+            Pill {
+                visible: !row.forgetting && !row.busy && !!row.device && !row.device.paired
+                text: "Pair"
+                primary: true
+                onClicked: bluetooth.pair(row.path)
+            }
+        }
+    }
+
+    // A device list, scrolling once it's long.
+    component BtList: Flickable {
+        id: list
+        property bool paired
+        width: parent.width
+        height: Math.min(contentHeight, 220)
+        contentHeight: listColumn.implicitHeight
+        clip: true
+        interactive: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: list.interactive ? Controls.ScrollBar.AsNeeded : Controls.ScrollBar.AlwaysOff }
+        Column {
+            id: listColumn
+            width: list.width
+            Repeater {
+                model: btDevices
+                delegate: BtDevice {
+                    visible: !!device && (list.paired ? device.paired : !device.paired && device.remoteName !== "")
+                }
+            }
+        }
+    }
+
+    Column {
+        id: btPage
+        opacity: cc.page === "bluetooth" ? 1 : 0   // (not `visible`: see the main column)
+        enabled: cc.page === "bluetooth"
+        width: cc.width
+        spacing: 8
+
+        Item {
+            width: parent.width
+            height: 30
+            Rectangle {
+                id: backButton
+                anchors.verticalCenter: parent.verticalCenter
+                width: 28; height: 28; radius: 14
+                color: backArea.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+                Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -2; text: "‹"; color: "white"; font.pixelSize: 24 }
+                MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; onClicked: cc.page = "" }
+            }
+            Text {
+                anchors.left: backButton.right
+                anchors.leftMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Bluetooth"
+                color: "white"
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+            }
+            Rectangle {  // on/off
+                anchors.right: parent.right
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 38; height: 22; radius: 11
+                color: cc.btOn ? "#2f8cf0" : Qt.rgba(1, 1, 1, 0.2)
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Rectangle {
+                    y: 2
+                    x: cc.btOn ? parent.width - width - 2 : 2
+                    Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    width: 18; height: 18; radius: 9
+                    color: "white"
+                }
+                MouseArea { anchors.fill: parent; onClicked: BluezQt.Manager.bluetoothBlocked = !BluezQt.Manager.bluetoothBlocked }
+            }
+        }
+
+        // What pairing needs from you: check a code, type one, or say yes.
+        Card {
+            visible: !!bluetooth.prompt.kind
+            color: Qt.rgba(0.18, 0.55, 0.94, 0.18)
+            border.color: Qt.rgba(0.18, 0.55, 0.94, 0.45)
+            Column {
+                width: parent.width
+                spacing: 6
+                Text {
+                    width: parent.width
+                    text: (bluetooth.prompt.kind === "authorize" ? "Pair with " : "Pairing with ") + (bluetooth.prompt.name || "")
+                          + (bluetooth.prompt.kind === "authorize" ? "?" : "")
+                    color: "white"
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    color: Qt.rgba(1, 1, 1, 0.75)
+                    font.pixelSize: 12
+                    text: bluetooth.prompt.kind === "confirm" ? "Check that it shows this code too, then click Pair."
+                          : bluetooth.prompt.kind === "display" ? "Type this code on it, then press Enter."
+                          : "It's asking to pair with this computer."
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !!bluetooth.prompt.code
+                    text: (bluetooth.prompt.code || "").replace(/^(\d{3})(\d{3})$/, "$1 $2")
+                    color: "white"
+                    font.pixelSize: 28
+                    font.family: "monospace"
+                    font.letterSpacing: 2
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 6
+                    Pill { text: "Cancel"; onClicked: bluetooth.refuse() }
+                    Pill {
+                        visible: bluetooth.prompt.kind !== "display"
+                        text: "Pair"
+                        primary: true
+                        onClicked: bluetooth.accept()
+                    }
+                }
+            }
+        }
+
+        Card {
+            visible: cc.btOn
+            Text { text: "My Devices"; color: "white"; font.pixelSize: 13; font.weight: Font.DemiBold }
+            Text {
+                y: 24
+                visible: cc.btPairedCount === 0
+                text: "No devices paired yet"
+                color: Qt.rgba(1, 1, 1, 0.5)
+                font.pixelSize: 12
+            }
+            BtList { y: 22; paired: true; visible: cc.btPairedCount > 0 }
+        }
+
+        Card {
+            visible: cc.btOn
+            Text { text: "Nearby"; color: "white"; font.pixelSize: 13; font.weight: Font.DemiBold }
+            Row {
+                anchors.right: parent.right
+                spacing: 4
+                visible: !!cc.btAdapter && cc.btAdapter.discovering
+                Controls.BusyIndicator { width: 16; height: 16; running: parent.visible }
+                Text { text: "Looking"; color: Qt.rgba(1, 1, 1, 0.5); font.pixelSize: 11 }
+            }
+            Text {
+                y: 24
+                width: parent.width
+                visible: cc.btNearbyCount === 0
+                wrapMode: Text.Wrap
+                text: "Put the device in pairing mode and it shows up here."
+                color: Qt.rgba(1, 1, 1, 0.5)
+                font.pixelSize: 12
+            }
+            BtList { y: 22; paired: false; visible: cc.btNearbyCount > 0 }
+        }
+
+        Card {
+            visible: !cc.btOn
+            Text {
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: BluezQt.Manager.bluetoothBlocked ? "Bluetooth is off. Turn it on to see your devices."
+                                                      : "Bluetooth isn't ready yet."
+                color: Qt.rgba(1, 1, 1, 0.6)
+                font.pixelSize: 12
+            }
+        }
+
+        Rectangle {
+            width: btPage.width
+            height: 34
+            radius: 10
+            color: btSettingsArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.05)
+            Text { anchors.centerIn: parent; text: "Bluetooth Settings…"; color: "white"; font.pixelSize: 12 }
+            MouseArea { id: btSettingsArea; anchors.fill: parent; hoverEnabled: true; onClicked: bridge.openSystemSettings("kcm_bluetooth") }
         }
     }
 }

@@ -599,7 +599,7 @@ Item {
         }
     }
 
-    // Test hooks: qdbus6 org.kde.Quay(.Dev) /Quay org.kde.Quay.Debug bar-popup controls|weather|calendar
+    // Test hooks: qdbus6 org.kde.Quay(.Dev) /Quay org.kde.Quay.Debug bar-popup controls|bluetooth|bluetooth-prompt|weather|calendar
     //             … bar-backdrop (logs how light it is behind each part of the bar)
     Connections {
         target: bridge
@@ -616,6 +616,10 @@ Item {
             const p = arg.arg === "weather" ? weatherPopup : arg.arg === "calendar" ? calendarPopup : ccPopup;
             const b = arg.arg === "weather" ? weatherButton : arg.arg === "calendar" ? clockButton : ccButton;
             controls.refresh();
+            if (arg.arg.startsWith("bluetooth"))
+                ccView.showBluetooth();
+            if (arg.arg === "bluetooth-prompt")
+                bluetooth.testPrompt();
             p.openFor(b, bar, "bar:" + arg.arg);
         }
     }
@@ -626,6 +630,7 @@ Item {
         cardHeight: ccView.implicitHeight + 28
         onHoverLeft: popupClose.restart()
         onShownChanged: if (shown) ccView.opened()
+        onClosed: ccView.closed()
         ControlCenter {
             id: ccView
             anchors.fill: parent
@@ -633,6 +638,10 @@ Item {
         }
     }
 
+    Connections {
+        target: bluetooth
+        function onPromptChanged() { if (!bluetooth.prompt.kind) popupClose.restart(); }
+    }
     // A popup closes a moment after the pointer leaves it (unless it comes back).
     Timer {
         id: popupClose
@@ -640,7 +649,8 @@ Item {
         onTriggered: {
             if (!calendarPopup.hovered) calendarPopup.dismiss();
             if (!weatherPopup.hovered) weatherPopup.dismiss();
-            if (!ccPopup.hovered && !bridge.menuOpen) ccPopup.dismiss();
+            // (Not while Bluetooth pairing is waiting on you: the code would go with it.)
+            if (!ccPopup.hovered && !bridge.menuOpen && !bluetooth.prompt.kind) ccPopup.dismiss();
         }
     }
     DockPopup {
