@@ -15,7 +15,7 @@ Item {
     readonly property real barHeight: settings.barHeight
     readonly property string hideMode: settings.barAutoHide
     // Where popups hang from, below the panels that reserve space at the top.
-    readonly property bool reservesSpace: hideMode === "off" || (hideMode !== "dodge" && settings.barReserveSpace)
+    readonly property bool reservesSpace: hideMode === "off" && settings.barReserveSpace
     readonly property real popupTop: reservesSpace ? 0 : barHeight
     // "fade" (shown as Clear): no blur, and the tint clears towards the desktop. A blur that
     // clears towards the desktop was tried and dropped (docs/ROADMAP.md, 29 Nov).

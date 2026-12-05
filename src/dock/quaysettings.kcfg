@@ -432,7 +432,7 @@
       <default>off</default>
     </entry>
     <entry name="BarReserveSpace" type="Bool">
-      <label>Keep the desktop clear of the bar: desktop icons and maximized windows start below it</label>
+      <label>Keep the desktop clear of a bar that never hides: desktop icons and maximized windows start below it</label>
       <default>true</default>
     </entry>
     <entry name="BarShowDelayMs" type="Int">

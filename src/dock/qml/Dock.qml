@@ -1605,8 +1605,8 @@ Item {
     // of the bar and of the dock when those don't reserve their own space.
     NotificationPopups {
         dockWindow: root.Window.window
-        insetTop: settings.barEnabled && settings.barAutoHide !== "off"
-                  && (settings.barAutoHide === "dodge" || !settings.barReserveSpace) ? settings.barHeight : 0
+        insetTop: settings.barEnabled && !(settings.barAutoHide === "off" && settings.barReserveSpace)
+                  ? settings.barHeight : 0
         insetBottom: root.edge === "bottom" && !settings.reserveSpace ? root.restBand : 0
         insetLeft: root.edge === "left" && !settings.reserveSpace ? root.restBand : 0
         insetRight: root.edge === "right" && !settings.reserveSpace ? root.restBand : 0

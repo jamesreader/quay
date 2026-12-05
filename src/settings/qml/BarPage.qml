@@ -81,11 +81,11 @@ FormCard.FormCardPage {
     FormCard.FormCard {
         FormCard.FormSwitchDelegate {
             text: "Keep the desktop clear of the bar"
-            description: settings.barAutoHide === "dodge"
-                ? "Off while the bar hides for maximized windows: they take the full height."
+            description: settings.barAutoHide !== "off"
+                ? "Off while the bar hides: maximized windows take the full height, and the bar slides over them when it shows."
                 : "Desktop icons and maximized windows start below the bar, like macOS."
-            enabled: settings.barAutoHide !== "dodge"
-            checked: settings.barReserveSpace && settings.barAutoHide !== "dodge"
+            enabled: settings.barAutoHide === "off"
+            checked: settings.barReserveSpace && settings.barAutoHide === "off"
             onToggled: settings.barReserveSpace = checked
         }
         FormCard.FormDelegateSeparator {}
