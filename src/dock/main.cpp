@@ -38,6 +38,7 @@
 #include <KGlobalAccel>
 #include <QAction>
 #include <LayerShellQt/Window>
+#include "surfaces.h"
 
 #include <cmath>
 #include <algorithm>
@@ -173,7 +174,18 @@ class DBusApi : public QObject {
   // Saves what the dock is drawing right now as a PNG.
   Q_SCRIPTABLE void GrabDock(const QString& pngPath) { view_->grabWindow().save(pngPath); }
   // Test hooks; see Dock.qml's onDockCommand for what `command` can be.
+  // drop-surface dock|bar: closes that window the way KWin does when its screen goes away.
+  // surface-failure: as if a window got no GPU memory for its surface.
   Q_SCRIPTABLE void Debug(const QString& command, const QString& arg) {
+    if (command == "drop-surface") {
+      for (QWindow* w : QGuiApplication::topLevelWindows())
+        if (w->isVisible() && (arg == "bar" ? w->title() == "Quay Bar" : w == view_)) w->close();
+      return;
+    }
+    if (command == "surface-failure") {
+      qWarning("Could not create EGL surface (EGL error 0x3003) [Quay test]");
+      return;
+    }
     bridge_->command("debug", QVariantMap{{"command", command}, {"arg", arg}});
   }
 
@@ -230,6 +242,7 @@ int main(int argc, char** argv) {
   app.setDesktopFileName(QUAY_DESKTOP_FILE_NAME);
   app.setWindowIcon(QIcon::fromTheme("quay", QIcon(":/quay/icons/quay.svg")));
   app.setQuitOnLastWindowClosed(false);
+  surfaces::watchSurfaceFailures();
   if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
     QQuickStyle::setStyle("org.kde.desktop");  // the settings window looks like KDE
   }
@@ -379,23 +392,27 @@ int main(int argc, char** argv) {
     return 1;
   }
   // The dock's screen: KDE's main screen unless you pick another (Settings → Size & Position).
+  // It always ends up shown: this also maps the dock again after KWin closed it.
   auto chooseDockScreen = [&] {
     QScreen* target = screenFor(QuaySettings::dockScreen());
     if (target == view.screen() && view.isVisible()) return;
-    const bool wasVisible = view.isVisible();
-    if (wasVisible) view.hide();  // a layer surface picks its screen when it's mapped
+    if (view.isVisible()) view.hide();  // a layer surface picks its screen when it's mapped
     layer->setScreen(target);
     view.setScreen(target);
     place();
-    if (wasVisible) view.show();
+    view.show();
   };
   chooseDockScreen();
-  place();
-  view.show();
+  surfaces::keepMapped(&view, "dock", chooseDockScreen);
   QObject::connect(QuaySettings::self(), &QuaySettings::DockScreenChanged, &app, chooseDockScreen);
-  if (view.screen()) {
-    QObject::connect(view.screen(), &QScreen::geometryChanged, &app, place);
-  }
+  // Follow the size of whichever screen the dock is on now.
+  QMetaObject::Connection screenGeometry;
+  auto followScreen = [&] {
+    QObject::disconnect(screenGeometry);
+    if (view.screen()) screenGeometry = QObject::connect(view.screen(), &QScreen::geometryChanged, &app, place);
+  };
+  followScreen();
+  QObject::connect(&view, &QWindow::screenChanged, &app, followScreen);
 
   SettingsSync sync(configName);
 
@@ -408,6 +425,7 @@ int main(int argc, char** argv) {
 
   // Quay's top bar: its own layer surface along the top edge, created when switched on.
   QQuickView* barView = nullptr;
+  std::function<void()> rebuildBar;
   auto placeBar = [&] {
     if (!barView) return;
     auto* l = LayerShellQt::Window::get(barView);
@@ -438,6 +456,9 @@ int main(int argc, char** argv) {
       placeBar();
       barView->setSource(QUrl(QStringLiteral(QUAY_QML_URL "/Bar.qml")));
       barView->show();
+      surfaces::keepMapped(barView, "top bar", [&, bar = barView] {
+        if (bar == barView && QuaySettings::barEnabled()) rebuildBar();
+      });
     } else if (!QuaySettings::barEnabled() && barView) {
       barView->deleteLater();
       barView = nullptr;
@@ -445,7 +466,7 @@ int main(int argc, char** argv) {
   };
   QObject::connect(QuaySettings::self(), &QuaySettings::BarEnabledChanged, &app, updateBar);
   // Moving the bar: simplest is to make it again on the new screen.
-  auto rebuildBar = [&] {
+  rebuildBar = [&] {
     if (!barView) return;
     barView->deleteLater();
     barView = nullptr;

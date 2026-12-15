@@ -25,6 +25,7 @@ find_package(LayerShellQt 6.0 REQUIRED)
 
 add_executable(quay
     src/dock/main.cpp
+    src/dock/surfaces.cpp
     src/dock/bridge.cpp
     src/dock/support.cpp
     src/dock/globalmenu.cpp
